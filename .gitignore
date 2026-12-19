@@ -5,3 +5,4 @@ out/
 *.py[cod]
 .pytest_cache/
 .uv-cache/
+.models/
