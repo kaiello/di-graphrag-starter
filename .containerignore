@@ -1,0 +1,8 @@
+*
+!Containerfile
+!requirements.txt
+!ingest.py
+!test_ingest.py
+!fixtures/
+fixtures/*
+!fixtures/manifest.json

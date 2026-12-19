@@ -1,0 +1,8 @@
+services:
+  ingest:
+    build:
+      context: .
+      dockerfile: Containerfile
+    network_mode: none
+    volumes:
+      - ./fixtures/input:/app/fixtures/input:ro

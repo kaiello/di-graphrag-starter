@@ -1,0 +1,45 @@
+{
+  "file_count": 3,
+  "files": {
+    "mica-r1.pdf": {
+      "document": "mica-vane",
+      "edition": "r1",
+      "pages": [
+        {
+          "printed_label": null,
+          "text_sha256": "7196d10cfc070b635d226266364c8c0aee60a075385814af74e24300de8fe294"
+        },
+        {
+          "printed_label": "A-1",
+          "text_sha256": "880761bef801bad9d66671b6bff4101fe0c5296bbf2a7049cd5870202438a5d1"
+        }
+      ],
+      "sha256": "24684f11bd0bf9c1ab28357501861e9a7bba78a618f79d3c20ad15e68c7dccbe"
+    },
+    "mica-r2.pdf": {
+      "document": "mica-vane",
+      "edition": "r2",
+      "pages": [
+        {
+          "printed_label": null,
+          "text_sha256": "859470d83ca909d9d6d0a29baedf8e0a4940925a9f36a55052fa91d8ef8847a6"
+        },
+        {
+          "printed_label": "A-1",
+          "text_sha256": "bcae6055ee038ae56ecc28aa0df45a6e19f6adb984015388ba5e5732eaf18dae"
+        },
+        {
+          "printed_label": "A-2",
+          "text_sha256": "f2cc332e003ff977d6703f2ca4e58e0d2090a8f861b62f75063cb8a5a652e1a1"
+        }
+      ],
+      "sha256": "b7cf751b6e2016c7b68c3c99105754e57bb0e5b0ed57bf380b7b5b76944ea426"
+    },
+    "notes.md": {
+      "document": "workshop",
+      "edition": "r1",
+      "sha256": "762fda27d53a30213730dced920d10f2eaeb54b7e148bb4d06b4200ab0f379a4"
+    }
+  },
+  "scope": "lantern-vale"
+}

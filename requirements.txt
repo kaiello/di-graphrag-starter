@@ -1,0 +1,35 @@
+# CPython 3.12, Windows x64 / Linux amd64
+docling-parse==4.7.1
+docling-core==2.51.1
+
+# Runtime dependency closure
+annotated-types==0.7.0
+attrs==25.4.0
+click==8.1.8
+colorama==0.4.6 ; sys_platform == "win32"
+jsonref==1.1.0
+jsonschema==4.25.1
+jsonschema-specifications==2025.9.1
+latex2mathml==3.78.1
+markdown-it-py==4.0.0
+mdurl==0.1.2
+numpy==2.2.6
+pandas==2.3.3
+pillow==11.3.0
+pydantic==2.13.0
+pydantic-core==2.46.0
+pygments==2.18.0
+python-dateutil==2.9.0.post0
+pytz==2025.2
+pywin32==312 ; sys_platform == "win32"
+pyyaml==6.0.3
+referencing==0.37.0
+rich==14.3.4
+rpds-py==0.29.0
+shellingham==1.5.4
+six==1.16.0
+tabulate==0.9.0
+typer==0.19.2
+typing-extensions==4.15.0
+typing-inspection==0.4.2
+tzdata==2025.2

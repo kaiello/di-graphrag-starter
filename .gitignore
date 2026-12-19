@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+out/
+.env
+*.py[cod]
+.pytest_cache/
+.uv-cache/
