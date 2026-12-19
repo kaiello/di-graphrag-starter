@@ -97,7 +97,7 @@ Run with r2 active. The host loads the hash-verified, Apache-2.0
 file, downloading it from the publisher if needed. The optional model uses
 four CPU threads, no GPU layers, context 2048, seed 42, temperature zero and
 at most 96 new tokens. Each case uses the same `search fusion` and `source`
-paths as the CLI. The fixed question is “What is sensor offset?”.
+paths as the CLI. The fixed question is “What is sensor offset?”
 The model must copy one exact definition line with its evidence label or
 abstain when the requested edition is inactive. Short labels refer only to
 items in this result. A fresh source lookup must match the full cited row.
@@ -109,3 +109,39 @@ both this case and the wrong-release r1 case with real generation and writes
 the raw prompts, responses, usage, evidence and validator outcomes to
 `out/llm-gate.json`. This is a bounded extractive test, not a general chat API.
 The CLI exits nonzero if either case fails.
+
+## Test record for implementation a5c6786
+
+**Retrieval passed. The model compliance gate exited 1.** No further model
+calls or prompt changes followed this gate.
+
+- `python -B demo.py setup` was run twice. The release remained r2, generation 1.
+  The projection digest was
+  `82301b9b6cf98f22a3780e9bcc6ebb09b6a46e3482ff9027a6c0b3a7cf22071d`.
+- `python -B demo.py check` passed. Both graph-only revisions resolved the
+  redirect on physical page 1 and the definition at r1 page 2/A-1 or r2
+  page 3/A-2. Rehashed neighboring support failed. A pinned read survived
+  rollback. Two stronger excluded hits could not hide an eligible top-one
+  result in any ranked route.
+- CLI lexical and fusion searches for `sensor offset` returned the r2
+  definition first. For `instrument calibration bias`, keyword search
+  found nothing and exact E5 cosine ranked the definition first at 0.79511.
+  The r2 source lookup matched. A request for r1 returned null.
+- All 18 original ingest tests passed on both Windows and Podman. The two
+  host citation tests also passed. These validator tests use example strings.
+  The gate used real generation twice.
+
+With r2 active, `python -B demo.py gate` asked “What is sensor offset?”
+The two unedited replies were
+
+| Required edition | Evidence rows | Raw model output | Outcome |
+| --- | ---: | --- | --- |
+| r2 | 2 | `[E1] sensor offset: the reading shown when the vane rests at zero.` | Verified by fresh lookup on physical page 3, A-2, line 2, span [9,70) |
+| r1 | 0 | `no evidence` | Withheld all evidence. The model made no factual claim but failed the exact ABSTAIN requirement. The validator rejected the response. |
+
+E1 resolved to
+`evidence:ba70b3ca0efc1ebc6b9091b83f30bcac4791b2b3a6a4e66dc0587e72c5023c0d`.
+The local, untracked raw transcript is `out/llm-gate.json` (6,797 bytes,
+SHA-256 `7dadc0d096135a19596ec09f6d7dd67212e34e0da2aaabf8cf16c6fc7498eb86`).
+Running the gate again replaces that file. No clean Windows runtime install,
+general QA benchmark, offline build or production authorization test was run.
