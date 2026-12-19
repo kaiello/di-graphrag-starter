@@ -1,9 +1,22 @@
 # DI GraphRAG starter
 
+## End-to-end local retrieval
+
+For the synthetic PostgreSQL, E5 and optional local Qwen path, follow the
+[retrieval v1 runbook](specs/run-v1.md) and [acceptance spec](specs/retrieval-v1.md).
+With Python 3.12 and Podman Compose running, use
+
+```sh
+python -B demo.py setup
+python -B demo.py check
+python -B demo.py search graph "indicator drift"
+```
+
+## Original ingest slice
+
 Work packages 0–1 cover the [v0.1 semantic contract](contracts/semantic/v0.1/README.md)
 and a replayable text ingest worker. It accepts only the three frozen synthetic
-fixtures. No database, repository adapter, embeddings, graph, search or UI
-is needed or implemented.
+fixtures. The original ingest commands below work independently of the database.
 
 ## Local smoke
 
@@ -101,5 +114,5 @@ The worker pins [the inventory](fixtures/manifest.json) by SHA-256, checks
 exact filenames and count, verifies every raw digest before parsing and
 parses the same verified bytes. It checks each PDF page against the authored
 text digest and explicit label. Markdown uses LF and PDFs are binary in Git.
-Keep real documents and secrets out of this repository. The graph-only
-redirect query is a future acceptance case in the contract.
+Keep real documents and secrets out of this repository. The separate v1
+worker implements the graph acceptance case described in that contract.

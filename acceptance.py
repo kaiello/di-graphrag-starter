@@ -50,7 +50,10 @@ class Acceptance(unittest.TestCase):
             self.assertEqual(self.query()["evidence"], [])
             print("PASS verified ingest, rollback, concurrent load, incomplete withheld")
 
-            store.index(db)
+            with db.transaction():
+                store.index(db)
+                with store.connect() as other:
+                    self.assertFalse(store.publish(other, "r1", 0))
             store.project(db)
             store.index(db)
             for rel, n in (("r1", 8), ("r2", 11)):
@@ -65,7 +68,14 @@ class Acceptance(unittest.TestCase):
                 definition = next(x for x in data if x["quote"].startswith("sensor offset:"))
                 redirect = next(x for x in data if x["quote"].startswith("indicator drift:"))
                 footer = next(x for x in data if x["quote"].startswith("Page "))
-                for wrong in (redirect, footer, {**definition, "start": definition["start"] + 1},
+                fragment = {**definition, "start": 10, "quote": definition["quote"][1:]}
+                fragment["passage_id"] = ingest.identifier(
+                    "passage", fragment["source_unit_id"], ingest.BASIS, fragment["text_sha256"],
+                    fragment["start"], fragment["end"])
+                fragment["evidence_id"] = ingest.identifier(
+                    "evidence", fragment["passage_id"], fragment["start"], fragment["end"],
+                    ingest.digest(fragment["quote"].encode()))
+                for wrong in (redirect, footer, fragment,
                               {**definition, "quote": definition["quote"][1:]}):
                     with self.assertRaises(ValueError):
                         store.support("DEFINES", wrong, definition)
@@ -121,6 +131,11 @@ class Acceptance(unittest.TestCase):
         ref = self.query()["evidence"][0]
         db.execute("INSERT INTO permit VALUES ('limited','r2',%s)", (ref["evidence_id"],))
         self.assertEqual(self.query(role="limited")["evidence"], [])
+        definition = self.query()["evidence"][1]
+        db.execute("UPDATE permit SET eid=%s WHERE principal='limited'", (definition["evidence_id"],))
+        self.assertEqual(self.query(role="limited")["evidence"], [])
+        with store.connect("reader") as c, self.assertRaises(psycopg.errors.InsufficientPrivilege):
+            c.execute("SELECT * FROM item")
         for route in ("lexical", "vector", "fusion"):
             results = self.query(route, "the", 20)["evidence"]
             self.assertGreaterEqual(len(results), 3)
@@ -134,8 +149,9 @@ class Acceptance(unittest.TestCase):
         query = "instrument calibration bias"
         self.assertEqual(self.query("lexical", query)["evidence"], [])
         semantic = self.query("vector", query, 3)["evidence"]
-        self.assertTrue(any(x["quote"].startswith("sensor offset:") for x in semantic), semantic)
+        self.assertTrue(semantic[0]["quote"].startswith("sensor offset:"), semantic)
         self.assertEqual(self.query("fusion"), self.query("fusion"))
+        print("Semantic top hit", semantic[0]["source"], semantic[0]["score"])
         self.assertTrue(self.query("lexical", "sensor offset")["evidence"])
         print("PASS independent lexical and semantic recall, stable fusion, denied lanes")
 
