@@ -1,13 +1,15 @@
 x-common: &common
   network_mode: none
+  labels: &instance
+    io.di.init: "${DI_INIT:?missing init identity}"
   command: ["sleep", "infinity"]
   cap_drop: [ALL]
   security_opt: ["no-new-privileges"]
   read_only: true
   tmpfs: [/tmp]
 x-pack: &pack ${DI_ROOT}/pack:/pack:ro
-x-onnx: &onnx ./.models/model.onnx:/models/model.onnx:ro
-x-tokens: &tokens ./.models/tokenizer.json:/models/tokenizer.json:ro
+x-onnx: &onnx ${DI_ROOT}/model.onnx:/models/model.onnx:ro
+x-tokens: &tokens ${DI_ROOT}/tokenizer.json:/models/tokenizer.json:ro
 x-socket: &socket pg_socket:/run/di:ro
 x-reader: &reader
   <<: *common
@@ -19,6 +21,7 @@ x-pg: &pg
 
 services:
   db:
+    labels: *instance
     image: docker.io/pgvector/pgvector@sha256:16e62164a405447dca191079a924ee5b8a9dbf04fe53128701ffbea857b37782
     network_mode: none
     command:
@@ -36,8 +39,8 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
       - pg_socket:/run/di
-      - ./portable/hba.conf:/etc/di_hba.conf:ro
-      - ./portable/ident.conf:/etc/di_ident.conf:ro
+      - ${DI_ROOT}/hba.conf:/etc/di_hba.conf:ro
+      - ${DI_ROOT}/ident.conf:/etc/di_ident.conf:ro
   pipeline:
     <<: *common
     image: ${DI_PIPELINE}

@@ -29,11 +29,11 @@ def isolation(name, services, expected):
         paths = {"/run/di": root + "_pg_socket"}
         if service == "db":
             paths.update({"/var/lib/postgresql/data": root + "_pg_data",
-                          "/etc/di_hba.conf": "/portable/hba.conf",
-                          "/etc/di_ident.conf": "/portable/ident.conf"})
+                          "/etc/di_hba.conf": f"/out/{root}/hba.conf",
+                          "/etc/di_ident.conf": f"/out/{root}/ident.conf"})
         else:
             paths.update({"/pack": f"/out/{root}/pack", **{
-                "/models/" + n: "/.models/" + n for n in starter.MODELS}})
+                "/models/" + n: f"/out/{root}/" + n for n in starter.MODELS}})
             if service in ("pipeline", "loader"):
                 paths["/work"] = f"/out/{root}/work"
             if service == "pipeline":
@@ -52,7 +52,10 @@ def isolation(name, services, expected):
         mounts[service] = sorted(paths)
     records = json.loads(starter.pod("image", "inspect", *ids.values()))
     metadata = {i["Id"].removeprefix("sha256:"): i for i in records}
-    return {k: {"id": v, "digest": metadata[v]["Digest"], "arch": metadata[v]["Architecture"]}
+    require(all((m["Os"], m["Architecture"]) == ("linux", "amd64")
+                for m in metadata.values()), "wrong platform")
+    return {k: {"id": v, "digest": metadata[v]["Digest"], "arch": metadata[v]["Architecture"],
+                "os": metadata[v]["Os"]}
             for k, v in ids.items()}, mounts
 
 
