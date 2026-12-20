@@ -1,0 +1,63 @@
+{
+  "alias": "What does indicator drift mean?",
+  "other": "What do the two manuals describe?",
+  "miss": "Who wrote the Mica vane manual?",
+  "r1": [
+    {
+      "file": "mica-r1.pdf",
+      "quote": "indicator drift: see sensor offset.",
+      "physical_page": 1,
+      "printed_label": null,
+      "line": 2,
+      "start": 30,
+      "end": 65
+    },
+    {
+      "file": "mica-r1.pdf",
+      "quote": "sensor offset: the reading shown when the vane rests at zero.",
+      "physical_page": 2,
+      "printed_label": "A-1",
+      "line": 2,
+      "start": 9,
+      "end": 70
+    },
+    {
+      "file": "notes.md",
+      "quote": "The two Mica vane manuals describe a fictional tabletop display.",
+      "physical_page": null,
+      "printed_label": null,
+      "line": 3,
+      "start": 25,
+      "end": 89
+    }
+  ],
+  "r2": [
+    {
+      "file": "mica-r2.pdf",
+      "quote": "indicator drift: see sensor offset.",
+      "physical_page": 1,
+      "printed_label": null,
+      "line": 2,
+      "start": 30,
+      "end": 65
+    },
+    {
+      "file": "mica-r2.pdf",
+      "quote": "sensor offset: the reading shown when the vane rests at zero.",
+      "physical_page": 3,
+      "printed_label": "A-2",
+      "line": 2,
+      "start": 9,
+      "end": 70
+    },
+    {
+      "file": "notes.md",
+      "quote": "The two Mica vane manuals describe a fictional tabletop display.",
+      "physical_page": null,
+      "printed_label": null,
+      "line": 3,
+      "start": 25,
+      "end": 89
+    }
+  ]
+}

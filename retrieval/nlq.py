@@ -1,7 +1,12 @@
 """Bounded English retrieval and verbatim line selection. No text generation."""
 import re
 
-from . import search
+def _repository(backend):
+    if backend is None:
+        from . import search
+        return search
+    return backend
+
 
 K = 5
 MAX_SEEDS = 4
@@ -122,20 +127,24 @@ def seed_aliases(c, pin, question):
     return list(seeds.values())
 
 
-def expand(c, pin, question):
+def expand(c, pin, question, backend=None):
+    search = _repository(backend)
     return [path for alias in seed_aliases(c, pin, question)
             if (path := search.graph(c, pin, alias))]
 
 
-def confirm(c, pin, support):
+def confirm(c, pin, support, backend=None):
     """One new snapshot prevents combining grants or editions across reopens."""
+    search = _repository(backend)
     with search.request(c, pin[1]) as current:
         if current != pin:
             return False
         return all(search.reopen(c, current, row["evidence_id"]) == row for row in support)
 
 
-def ask(c, question, *, expect=None, generation=None, graph=True, trace=None, passages=False):
+def ask(c, question, *, expect=None, generation=None, graph=True, trace=None, passages=False,
+        backend=None):
+    search = _repository(backend)
     if (not question.strip() or len(question) > 512 or "\0" in question
             or generation is not None and not 1 <= generation < 2**63):
         raise ValueError("Expected a nonblank question up to 512 characters and a positive generation")
@@ -151,7 +160,7 @@ def ask(c, question, *, expect=None, generation=None, graph=True, trace=None, pa
             return withheld
         hits = search.ranked(c, pin, "fusion", question, K, keywords=keywords)
         rows = [{k: v for k, v in hit.items() if k not in ("score", "lanes")} for hit in hits]
-        chains = expand(c, pin, question) if graph else []
+        chains = expand(c, pin, question, search) if graph else []
         # Evaluation only. Never expose ranked neighbors as citations.
         if trace is not None:
             trace.update(ranked=[r["evidence_id"] for r in rows],
@@ -160,7 +169,7 @@ def ask(c, question, *, expect=None, generation=None, graph=True, trace=None, pa
             support = rows + [r for path in chains for r in path if r not in rows]
         else:
             support = select(question, rows, chains)
-    if not support or not confirm(c, pin, support):
+    if not support or not confirm(c, pin, support, search):
         return withheld
     if passages:
         return {"status": "search_results", "scope": pin[0], "release": pin[1],

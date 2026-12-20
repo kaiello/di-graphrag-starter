@@ -1,0 +1,24 @@
+{
+  "version": "1.4",
+  "releases": {
+    "r1": {
+      "reader": [
+        "*"
+      ],
+      "limited": [
+        "SEE_ALSO",
+        "prose"
+      ],
+      "outsider": []
+    },
+    "r2": {
+      "reader": [
+        "*"
+      ],
+      "limited": [
+        "SEE_ALSO"
+      ],
+      "outsider": []
+    }
+  }
+}

@@ -1,3 +1,4 @@
 * text=auto eol=lf
 fixtures/input/*.md text eol=lf
 *.pdf binary
+examples/*/sources/*.md text eol=lf

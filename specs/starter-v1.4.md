@@ -1,8 +1,12 @@
-# Self-serve terminal GraphRAG starter · proposed v1.4
+# Self-serve terminal GraphRAG starter · v1.4
 
-**Design only.** These are requirements for the next milestone.
-The [v1.3 runbook](run-nlq-v1.3.md) describes the executable Mica baseline.
-This proposal adds no runtime commands, loader, images or cloud resources.
+Local acceptance contract. Preserve the [v1.3 Mica baseline](run-nlq-v1.3.md).
+Each pack must run by itself on a new project, empty storage and a dedicated
+database. No other pack, expected answers or evaluation code may enter the
+image build context or worker mounts. Compare the two independent receipts
+only after both runs. Require exact identities, typed endpoints, model pairs
+and zero cross-project corpus overlap. Local image IDs suffice for engineering
+replay. Publication and an independent team's clean run remain separate gates.
 
 ## Team handoff
 
@@ -13,7 +17,7 @@ access policy and independent expected answers. Teams should only have to
 change inputs and configuration. New semantics outside the supported mapping
 vocabulary require an explicit contract revision.
 
-The proposed input manifest identifies the contract version, scope, candidate
+The input manifest identifies the contract version, scope, candidate
 release, source files, document and revision keys, format, original byte
 digest and mapping version. The mapping describes how supported headings,
 terms, references, procedures and explicit labels become typed records.
@@ -22,9 +26,55 @@ missing or swapped files, invalid links and ambiguous identities. Treat
 scanned pages without usable native text as unsupported. Never guess a
 printed label.
 
+## Local pack contract
+
+Use the [Briar example](../examples/briar/manifest.json) as a structural
+example. Each project snapshots one pack into its own directory at init.
+Do not mix in another team's files or truth. All three UTF-8 JSON objects
+require `"version": "1.4"`. Unknown fields and duplicate keys fail closed.
+Keys for scopes, releases, documents and revisions start with an ASCII
+lowercase letter and use up to 63 lowercase letters, digits and hyphens.
+
+- `manifest.json` declares `scope` and `releases`. Each release lists one
+  record per document with `document`, `revision`, `file`, `format`,
+  `sha256` of the original bytes and `labels`. Repeat an unchanged record
+  exactly. Under `sources/` use flat lowercase filenames with letters,
+  numbers, underscores and hyphens plus `.md` or `.pdf`. The full inventory
+  must equal the union of the declared filenames before parsing.
+- Use `markdown` with `[]` for UTF-8 Markdown. Use `pdf` with one entry per
+  physical page in order. Use null when no label is printed. A declared
+  label must match the only explicit `Page TOKEN` line on that page.
+  Native text only. Unsupported layouts, scanned pages, tables and OCR
+  are outside the handoff.
+- [mapping.json](../examples/briar/mapping.json) assigns exactly one
+  `documents` rule per document. `prose` keeps each nonblank line, including
+  Markdown headings. `glossary` maps `name: definition.` and
+  `name: see target.` lines, keeping non-colon lines as `context`.
+  Keep statements on one line, one colon, terminal period and lowercase
+  `see `. The key is the ordered sequence of case-folded word tokens.
+  Duplicate keys across a release, unresolved targets, cycles and
+  cross-revision joins fail the whole graph. A procedure is ordinary prose.
+- [grants.json](../examples/briar/grants.json) maps each release under
+  `releases` to the fixed local logins `reader`, `limited` and `outsider`.
+  Give each an explicit list drawn from `prose`, `context`, `SEE_ALSO` and
+  `DEFINES`. Use `[]` for no access and `["*"]` for all. This is a class
+  policy. A two-hop claim requires both grants in the same snapshot.
+
+Preserve v0.1 identities for raw documents and normalized units, passages
+and evidence. Offsets are zero-based, half-open Python character positions
+within the normalized page or Markdown file. Physical pages and lines start
+at one. Store both the raw and quote SHA-256. This graph version uses
+`HAS_PASSAGE` from the revision to the passage through its unit.
+`DEFINES` goes from passage to revision-local term, `SEE_ALSO` from alias term to target term
+and `SUPPORTED_BY` from each assertion ID to its evidence ID. Use the
+v0.1 identifier function with kinds `term` and `edge` over revision ID and
+token key, or kind and endpoint IDs respectively. The release partitions
+all rows. Read [the runnable steps](run-starter-v1.4.md) for the operator
+boundary and limitations.
+
 ## Four independently runnable stages
 
-Use Compose to run two digest-pinned application images against a local
+Use Compose to run two application images pinned by local ID against a local
 filesystem and PostgreSQL with pgvector. The pipeline image runs stages 1–3.
 The query image runs stage 4 with a read-only login. The database runs as a
 separate service. Persist versioned outputs between stages so a team can

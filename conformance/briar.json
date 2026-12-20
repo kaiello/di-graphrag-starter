@@ -1,0 +1,63 @@
+{
+  "alias": "What does velvet hush mean?",
+  "other": "How should I wrap the brass mask after rehearsal?",
+  "miss": "Who rings the bells?",
+  "r1": [
+    {
+      "file": "briar-r1.pdf",
+      "quote": "velvet hush: see curtain signal.",
+      "physical_page": 1,
+      "printed_label": null,
+      "line": 2,
+      "start": 21,
+      "end": 53
+    },
+    {
+      "file": "briar-r1.pdf",
+      "quote": "curtain signal: three soft bells before the play.",
+      "physical_page": 2,
+      "printed_label": "B-1",
+      "line": 2,
+      "start": 12,
+      "end": 61
+    },
+    {
+      "file": "prop-care.md",
+      "quote": "Wrap the brass mask in linen after rehearsal.",
+      "physical_page": null,
+      "printed_label": null,
+      "line": 3,
+      "start": 13,
+      "end": 58
+    }
+  ],
+  "r2": [
+    {
+      "file": "briar-r2.pdf",
+      "quote": "velvet hush: see curtain signal.",
+      "physical_page": 1,
+      "printed_label": null,
+      "line": 2,
+      "start": 21,
+      "end": 53
+    },
+    {
+      "file": "briar-r2.pdf",
+      "quote": "curtain signal: five soft bells before the play.",
+      "physical_page": 3,
+      "printed_label": "B-2",
+      "line": 2,
+      "start": 12,
+      "end": 60
+    },
+    {
+      "file": "prop-care.md",
+      "quote": "Wrap the brass mask in linen after rehearsal.",
+      "physical_page": null,
+      "printed_label": null,
+      "line": 3,
+      "start": 13,
+      "end": 58
+    }
+  ]
+}
