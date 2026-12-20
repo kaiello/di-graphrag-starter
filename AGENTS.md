@@ -1,5 +1,11 @@
 # Working on this starter
 
+Start with [GOAL.md](GOAL.md) and the [terminal runbook](specs/run-nlq-v1.3.md).
+Keep the terminal workflow independent of the earlier web and model experiments.
+Report retrieval and answer quality separately. After rebuilding the worker
+and preparing the database, exercise both `python -B demo.py check` and
+`python -B demo.py eval-nlq` plus the user-facing `demo.py nlq` examples.
+
 Run from the repository root with the prerequisites in [README.md](README.md).
 Use these commands with any development harness, including OpenCode.
 

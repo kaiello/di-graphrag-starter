@@ -1,5 +1,9 @@
 # Bounded application answers v1.1
 
+> Historical scope. The [terminal v1.3 specification](nlq-v1.3.md) and
+> [current runbook](run-nlq-v1.3.md) supersede this as the main application
+> path. The original commands and test records below remain for replay.
+
 This amendment to [retrieval v1](retrieval-v1.md) covers the single question
 “What is sensor offset?” in the synthetic manual. Preserve the frozen corpus,
 release policy, graph semantics and [original failure](run-v1.md#test-record-for-implementation-a5c6786).

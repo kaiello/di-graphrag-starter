@@ -1,4 +1,27 @@
-# Retrieval v1 plan
+# Terminal GraphRAG plan
+
+Follow the [goal](../GOAL.md) and [v1.3 evidence contract](../specs/nlq-v1.3.md).
+Keep the terminal as the primary entry point.
+
+1. **Delivered** — Read eligible synthetic text, rank with PostgreSQL and
+   local E5, follow authorized aliases, verify all supporting rows in a fresh
+   snapshot and expose separate search and answer modes.
+2. **Next** — Reduce false abstentions on independently written paraphrases.
+   Preserve verbatim support, ambiguity checks and wrong-edition controls.
+   Freeze the next selector before scoring a fresh, independent question set.
+3. **Then** — Expand the synthetic evidence graph beyond the single glossary
+   link. Include competing meanings, contradictory statements and multi-hop
+   questions where the final passage is absent from the baseline top five.
+   Measure graph contribution to both retrieval and answers.
+4. **Deferred** — Real corpus admission, multi-scope hosting, production
+   identity and deployment require separate work. No frontend initiative.
+
+See the [verification checklist](todo.md) and [measured results](../specs/run-nlq-v1.3.md#measured-results).
+
+## Historical v1 plan
+
+The original model experiment below is complete. Its stopping rule applied
+to that experiment.
 
 Apply the [specification](../specs/retrieval-v1.md) in dependency order.
 Use existing Docling text and original fixtures. The current CPU runtime and

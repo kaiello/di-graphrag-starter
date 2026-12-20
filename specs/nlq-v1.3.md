@@ -1,5 +1,8 @@
 # Grounded terminal questions v1.3
 
+This implements part of the [terminal goal](../GOAL.md). See the
+[runbook and first blind results](run-nlq-v1.3.md) for measured limits.
+
 ## User contract
 
 From the checkout run `python -B demo.py nlq "What does indicator drift mean?"`.
@@ -61,6 +64,23 @@ question is too complex for extractive selection.
 - Verify a held-out miss through the public CLI in both modes. Check the
   limited and denied roles and confirm no ranking or graph changes from
   the frozen run by repeating the complete benchmark.
+
+## Acceptance and remaining work
+
+Run both modes over the 25 development and 15 held-out cases. On the
+development set require exact answers for the 16 positives with graph
+and 13 without, all nine intended abstentions and no false answers. A
+supported alias definition needs the redirect, definition, both IDs and
+typed path. A step requiring its heading needs both permitted rows.
+Check exact quotes, normalized spans, revision IDs, scope, edition and
+generation. Reject reversed references. Run negative checks for withheld
+or stale search results as well as withheld answers.
+
+The held-out set measures coverage independently of the development gate.
+Report its false answers, missed positives, complete support, retrieval and
+abstentions even if the development checks pass. The initial selector
+answered 2/11 supported held-out questions. Improving that result requires
+fresh independent evaluation. The v1.3 slice does not meet the full goal.
 
 ## Limits
 

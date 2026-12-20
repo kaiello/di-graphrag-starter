@@ -1,43 +1,42 @@
 # DI GraphRAG starter
 
-## Search the manual locally
+Search a local text corpus and inspect edition-bound citations from the
+terminal. The [goal](GOAL.md) is grounded answers to arbitrary in-corpus
+questions. The tested slice handles a small English synthetic manual and
+workshop note. It returns an exact source line or explicitly abstains.
 
-Use Python 3.12, a running Linux amd64 Podman engine and Podman Compose.
-From the repository root run
+## Run the terminal app
 
-```sh
-python -B demo.py setup
-python -B demo.py web
-python -B demo.py check-app
-```
-
-Open [Mica manual search](http://127.0.0.1:8765/). Choose **Follow reference**,
-enter **indicator drift**, then select **Definition**. On the default r2
-edition the verified citation shows physical page 3 and printed label A-2.
-
-First setup downloads the pinned public E5 files and builds the local index.
-For an existing sealed database use `python -B demo.py setup --reuse` instead.
-The page uses keyword and graph retrieval with no model calls. Everyone
-with loopback access shares a test reader. The page shows checked excerpts
-and locators, with no PDF download. See the [runbook](specs/run-v1.md#local-search-page)
-for API examples, tests, network boundaries and shutdown.
-
-## End-to-end local retrieval
-
-For the synthetic PostgreSQL, E5 and optional local Qwen path, follow the
-[retrieval v1 runbook](specs/run-v1.md) and [acceptance spec](specs/retrieval-v1.md).
-With Python 3.12 and Podman Compose running, use
+Use 64-bit Python 3.12, a running Linux amd64 Podman engine and Podman
+Compose. From the checkout root, run `python -B demo.py setup` for a fresh
+database. This fetches pinned public E5 files and builds the local index.
+If both editions are already sealed, use `python -B demo.py setup --reuse`
+instead. Then run
 
 ```sh
-python -B demo.py setup
-python -B demo.py check
-python -B demo.py search graph "indicator drift"
+python -B demo.py nlq "What does indicator drift mean?"
+python -B demo.py nlq "What does indicator drift mean?" --no-graph
+python -B demo.py nlq "What definition do I get if I follow the indicator drift cross-reference?" --passages
+python -B demo.py eval-nlq
 ```
 
-For the [bounded application check](specs/answers-v1.1.md), use
-`python -B demo.py app-gate` with r2 active and the optional local Qwen
-runtime from the runbook. The separate two-generation compliance test
-retains its [original failed result](specs/run-v1.md#test-record-for-implementation-a5c6786).
+The first command returns **“sensor offset: the reading shown when the vane
+rests at zero.”** Its evidence includes the redirect on physical page 1
+and the definition on r2 page 3, printed A-2. The same question without
+the graph abstains. Use `--passages` to inspect rechecked search results
+without asking the selector to make a claim. No web service is needed.
+
+The first independent evaluation retrieved all 11 target passages. Only
+2 of 11 supported questions received an exact answer. All four negatives
+were withheld. See the [runbook and evaluation](specs/run-nlq-v1.3.md),
+[acceptance criteria](specs/nlq-v1.3.md) and [plan](tasks/plan.md).
+
+## Earlier experiments
+
+The [v1 runbook](specs/run-v1.md) preserves the lower-level retrieval CLI,
+the optional synthetic web demo and the fixed-question Qwen application
+check. Its [two-generation model check failed](specs/run-v1.md#test-record-for-implementation-a5c6786).
+The current terminal path uses local retrieval and extractive selection.
 
 ## Original ingest slice
 

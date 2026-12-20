@@ -1,5 +1,9 @@
 # Local evidence search v1.2
 
+> Historical scope. The [terminal v1.3 specification](nlq-v1.3.md) and
+> [current runbook](run-nlq-v1.3.md) supersede this as the main application
+> path. The original commands and test records below remain for replay.
+
 ## Outcome and boundary
 
 A local operator can search the synthetic Mica manual, follow an explicit
