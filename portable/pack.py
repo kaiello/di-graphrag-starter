@@ -101,7 +101,9 @@ def units(item, raw):
     labels = item["labels"]
     for page, lines in native_pages(raw, len(labels)):
         label = labels[page - 1]
-        printed = [s for s in lines if re.match(r"(?i)^\s*page\b", s)]
+        # Recognize whole candidates, including mis-cased or padded labels,
+        # but require the exact declared spelling and leave the text intact.
+        printed = [s for s in lines if re.fullmatch(r"\s*(?i:Page)\s+[A-Za-z0-9-]+\s*", s)]
         require(printed == ([] if label is None else ["Page " + label]), "printed label")
         require(any(s.strip() and s not in printed for s in lines), "no native text")
         yield page, label, normalize("\n".join(lines))
@@ -153,12 +155,16 @@ def links(row, rule):
     quote = row["quote"]
     if ":" not in quote:
         return "context", None
-    match = re.fullmatch(r"([^:]+): ([^:]+)\.", quote)
-    require(match and phrase(match[1]).strip() and phrase(match[2]).strip(), "malformed term")
-    label, body = match.groups()
-    if re.match(r"(?i)^see\b", body):
-        require(body.startswith("see ") and phrase(body[4:]).strip(), "invalid reference")
-        return "SEE_ALSO", (term(row, label), term(row, body[4:]))
+    label, sep, rest = quote.partition(": ")
+    require(sep and ":" not in label and rest.endswith("."), "malformed term")
+    body = rest[:-1]
+    require(phrase(label).strip() and phrase(body).strip(), "malformed term")
+    if re.match(r"(?i)^\s*see\b", body):
+        # Validate before tokenization can erase a colon or hide extra spaces.
+        target = body[4:]
+        require(body.startswith("see ") and ":" not in target and target == target.strip()
+                and phrase(target).strip(), "invalid reference")
+        return "SEE_ALSO", (term(row, label), term(row, target))
     return "DEFINES", (row["passage_id"], term(row, label))
 
 
@@ -183,5 +189,7 @@ def graph(cfg, projection):
         for role, allow in cfg["access"][projection["release"]].items():
             if "*" in allow or kind in allow:
                 permits.append([role, eid])
+    # A unique label can only redirect or define. Requiring every target
+    # to define rules out loops and cycles. Revisit before allowing chains.
     require(refs <= targets, "unresolved or cross-revision term")
     return {"edges": sorted(edges), "permits": sorted(permits)}
