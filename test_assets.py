@@ -48,7 +48,7 @@ class Downloads(unittest.TestCase):
                 self.fetch()
             self.assertEqual(list(self.folder.iterdir()), [other])
         with patch.object(assets, "urlopen", return_value=BytesIO(b"complete")), \
-                patch.object(Path, "replace", side_effect=OSError("locked")), \
+                patch.object(Path, "rename", side_effect=OSError("locked")), \
                 self.assertRaisesRegex(OSError, "locked"):
             self.fetch()
         self.assertEqual(list(self.folder.iterdir()), [other])
@@ -60,8 +60,18 @@ class Downloads(unittest.TestCase):
             raise PermissionError("already open")
 
         with patch.object(assets, "urlopen", return_value=BytesIO(b"complete")), \
-                patch.object(Path, "replace", locked):
+                patch.object(Path, "rename", locked):
             self.assertEqual(Path(self.fetch()), self.path)
+        self.assertEqual(list(self.folder.iterdir()), [self.path])
+
+    def test_corrupt_winner_is_never_accepted(self):
+        def lost_race(temp, target):
+            target.write_bytes(b"invalid")
+            raise FileExistsError
+
+        with patch.object(assets, "urlopen", return_value=BytesIO(b"complete")), \
+                patch.object(Path, "rename", lost_race), self.assertRaisesRegex(ValueError, "digest"):
+            self.fetch()
         self.assertEqual(list(self.folder.iterdir()), [self.path])
 
     def test_concurrent_downloads_use_different_temporary_files(self):
