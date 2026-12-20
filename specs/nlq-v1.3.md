@@ -1,7 +1,8 @@
 # Grounded terminal questions v1.3
 
-This implements part of the [terminal goal](../GOAL.md). See the
-[runbook and first blind results](run-nlq-v1.3.md) for measured limits.
+This is the executable Mica baseline for the [terminal goal](../GOAL.md).
+The [self-serve starter](starter-v1.4.md) is a proposed next milestone.
+Use the [runbook](run-nlq-v1.3.md) for the initial and regression results.
 
 ## User contract
 
@@ -81,6 +82,24 @@ Report its false answers, missed positives, complete support, retrieval and
 abstentions even if the development checks pass. The initial selector
 answered 2/11 supported held-out questions. Improving that result requires
 fresh independent evaluation. The v1.3 slice does not meet the full goal.
+
+## Maintenance regression criteria
+
+- Skip candidates with no word tokens, including punctuation ending in a
+  period. A malformed candidate must not hide a valid step.
+- Match alias labels and questions as case-folded, ordered whole tokens.
+  Punctuation separates tokens. Preserve the authored label for the existing
+  graph lookup, which folds case and whitespace but retains punctuation.
+  Reject partial or reversed phrases. Do not traverse colliding normalized
+  spellings or more than four matching aliases. Keep the grant and release
+  filters in PostgreSQL before matching.
+- Deduplicate the existing non-filler keywords and normalized concepts.
+  Prefer longer tokens, break ties alphabetically and take at most 32.
+  Length is a heuristic. Short identifiers and late-alphabet ties can drop.
+- Before scoring, require all 15 former holdout cases and reject any ordered
+  token sequence already present in development. Report overlap by case
+  number. Never drop cases to pass the check. Wording differences can still
+  express the same intent. Label reruns as regression evidence.
 
 ## Limits
 

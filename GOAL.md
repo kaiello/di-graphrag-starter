@@ -1,40 +1,46 @@
-# Goal · Evidence-grounded terminal GraphRAG
+# Goal · A self-serve terminal GraphRAG starter
 
-A local operator should be able to ask arbitrary natural-language questions
-about the authorized text corpus, inspect the most relevant passages, and
-receive an answer only to the extent that the sources support it. Build and
-evaluate this in the terminal. No frontend work is required.
+A delivery team should be able to bring text PDFs and Markdown, supply its
+own manifest and mappings, and run the same reference images without editing
+Python or SQL. Operators should be able to ask free-form questions about the
+authorized corpus, inspect passages and get source-grounded answers to some
+questions. When the evidence is insufficient, conflicting, stale or withheld,
+the application should abstain. No frontend is planned.
 
-## What counts as progress
+**Next milestone — design only.** Another team must demonstrate this workflow
+on a different synthetic corpus with two revisions. DI owns the versioned
+contract, reference images and conformance tests. Delivery teams own their
+documents, mappings, access configuration and expected answers.
 
-- Each factual claim must be traceable to a permitted quotation in one
-  active edition. Preserve the revision, original file digest, evidence ID,
-  physical page and printed label when known, or Markdown line, plus the
-  exact normalized span. Reopen every cited source before answering.
-- Filter access and release scope before ranking or traversal. Never use a
-  neighboring passage, another release or a model's guess to fill a gap.
-  Abstain explicitly on insufficient, conflicting, revoked or stale evidence.
-- Measure passage retrieval, complete supporting paths, answer correctness
-  and abstention separately. Compare against the same lexical and vector
-  retrieval without graph expansion. Use fresh questions to measure change.
+## What the team should be able to run
 
-## Current evidence
+1. Ingest native text with Docling for PDF and a deterministic Markdown reader.
+   Produce a versioned manifest, passages, source locators and file digests.
+2. Embed by evidence and model ID using pinned E5 assets and a compatible
+   query encoder.
+3. Build and validate a typed graph independently of the database loader.
+   Load an immutable candidate into PostgreSQL with pgvector, read it back,
+   then promote it atomically. Support identical reruns and rollback.
+4. Query through a read-only terminal worker. Filter by access and release
+   before ranking or traversal. Reopen the exact quote, revision, page or
+   Markdown line and span for each factual claim.
 
-[Terminal v1.3](specs/nlq-v1.3.md) accepts free-form English questions.
-It combines local E5 and PostgreSQL full-text search, follows one supported
-glossary relation and can return one exact line. `--passages` exposes ranked
-excerpts independently. Only two synthetic Mica editions and a note are tested.
+Start locally with two OCI images, pipeline and query, plus Compose, local
+files and PostgreSQL. See the [proposed starter specification](specs/starter-v1.4.md)
+for the handoff gate and the deferred AWS profile. No infrastructure or
+real-corpus onboarding is part of this change.
 
-On the first independent set, the graph supplied both missing support paths.
-The conservative selector still answered just 2 of 11 supported questions,
-with 4 correct abstentions on 4 negatives. Broader question understanding
-remains open. See the [measurements](specs/run-nlq-v1.3.md#measured-results)
-and [next steps](tasks/plan.md).
+## What works today
 
-## Boundaries
+[Terminal v1.3](specs/nlq-v1.3.md) is tied to the synthetic Mica fixtures,
+their pinned inventory and one authored glossary relationship. It combines
+local E5 with keyword search, follows authorized references and can return
+one exact line. `--passages` exposes ranked excerpts independently. The
+current CLI cannot accept arbitrary team corpora or mappings.
 
-Keep text processing and inference local. PostgreSQL with pgvector is the
-only backend. Keep the public repository synthetic. Real corpus onboarding,
-production identity, shared multi-scope hosting and deployment are deferred.
-The older browser experiment and fixed-question model gates are historical
-references. They do not define success for the terminal application.
+The first held-out evaluation retrieved all 11 target passages. Graph
+expansion supplied two more complete paths but added no held-out answers.
+The selector answered 2 of 11 supported questions and abstained on all four
+negatives. Keep measuring retrieval and answer quality separately against
+the same baseline without graph expansion. See the [results](specs/run-nlq-v1.3.md#measured-results)
+and [plan](tasks/plan.md).

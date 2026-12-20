@@ -1,22 +1,34 @@
-# Terminal GraphRAG plan
+# Self-serve terminal GraphRAG plan
 
-Follow the [goal](../GOAL.md) and [v1.3 evidence contract](../specs/nlq-v1.3.md).
-Keep the terminal as the primary entry point.
+The next milestone is [proposed v1.4](../specs/starter-v1.4.md). The acceptance
+test is a second team's successful local handoff using unchanged images and
+a different two-revision synthetic corpus. This plan describes future work.
 
-1. **Delivered** — Read eligible synthetic text, rank with PostgreSQL and
-   local E5, follow authorized aliases, verify all supporting rows in a fresh
-   snapshot and expose separate search and answer modes.
-2. **Next** — Reduce false abstentions on independently written paraphrases.
-   Preserve verbatim support, ambiguity checks and wrong-edition controls.
-   Freeze the next selector before scoring a fresh, independent question set.
-3. **Then** — Expand the synthetic evidence graph beyond the single glossary
-   link. Include competing meanings, contradictory statements and multi-hop
-   questions where the final passage is absent from the baseline top five.
-   Measure graph contribution to both retrieval and answers.
-4. **Deferred** — Real corpus admission, multi-scope hosting, production
-   identity and deployment require separate work. No frontend initiative.
+1. **Contract and inputs.** DI defines the versioned manifest, mapping rules
+   and validation examples. A delivery team supplies its own source inventory,
+   access configuration, mappings and independent expected evidence.
+2. **Pipeline image.** Expose separate ingest, embed and graph/load stages.
+   Preserve stable Docling and Markdown locators, pin the E5 profile and
+   generate a typed graph without a database dependency. Validate and load
+   the resulting artifacts separately. Require idempotent replay, exact
+   PostgreSQL and pgvector readback, atomic promotion and rollback.
+3. **Query image.** Provide read-only terminal search and answers. Reauthorize
+   and reopen each citation. Compare with graph expansion disabled, and
+   distinguish insufficient support from operational failure.
+4. **Conformance.** Run both images with Compose, local files and a clean
+   database. Another team must pass the [checklist](todo.md) with its own
+   configuration and without code changes. Record what the no-graph baseline
+   could retrieve and answer.
+5. **After local acceptance.** Evaluate the [deferred AWS profile](../specs/starter-v1.4.md#deferred-aws-profile)
+   only with separate approval. Keep real documents, shared hosting, deployment
+   and frontend work outside the current change.
 
-See the [verification checklist](todo.md) and [measured results](../specs/run-nlq-v1.3.md#measured-results).
+## Current baseline
+
+The [v1.3 terminal path](../specs/nlq-v1.3.md) supports only the Mica fixtures.
+Its 40 cases are regression data. Retain prior failures and use a fresh
+question set before claiming broader answer coverage. See the
+[recorded results](../specs/run-nlq-v1.3.md#measured-results).
 
 ## Historical v1 plan
 

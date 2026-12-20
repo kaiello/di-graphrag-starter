@@ -1,9 +1,15 @@
 # DI GraphRAG starter
 
-Search a local text corpus and inspect edition-bound citations from the
-terminal. The [goal](GOAL.md) is grounded answers to arbitrary in-corpus
-questions. The tested slice handles a small English synthetic manual and
-workshop note. It returns an exact source line or explicitly abstains.
+The [next goal](GOAL.md) is a self-serve terminal starter. A team should be
+able to supply text PDFs, Markdown, a manifest and mappings without editing
+Python or SQL. The [four-stage design and handoff gate](specs/starter-v1.4.md)
+are proposed work. The pipeline and query images described there are not
+available yet.
+
+**Current v1.3** runs on the frozen synthetic Mica manual and workshop note.
+Ask a free-form English question, inspect edition-bound passages or request
+a verbatim answer. The selector abstains when it cannot establish support.
+No frontend is needed.
 
 ## Run the terminal app
 
@@ -26,7 +32,7 @@ and the definition on r2 page 3, printed A-2. The same question without
 the graph abstains. Use `--passages` to inspect rechecked search results
 without asking the selector to make a claim. No web service is needed.
 
-The first independent evaluation retrieved all 11 target passages. Only
+The first held-out evaluation retrieved all 11 target passages. Only
 2 of 11 supported questions received an exact answer. All four negatives
 were withheld. See the [runbook and evaluation](specs/run-nlq-v1.3.md),
 [acceptance criteria](specs/nlq-v1.3.md) and [plan](tasks/plan.md).

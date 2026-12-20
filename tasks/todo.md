@@ -1,5 +1,27 @@
 # Terminal GraphRAG verification
 
+## Proposed self-serve handoff
+
+All items are open. Follow the [local acceptance gate](../specs/starter-v1.4.md#local-acceptance-gate).
+DI supplies the contract, reference images and conformance suite. A delivery
+team supplies the corpus, mappings, grants and independent answer key.
+
+- [ ] Run the unchanged pipeline and query images via local Compose with a
+  second synthetic corpus and two revisions. No Python or SQL edits.
+- [ ] Inspect the versioned manifest, evidence IDs, source digests and
+  locators, E5 index and matching query profile. Validate the typed graph
+  separately from the database load.
+- [ ] Verify an empty-database load, identical rerun, failed load, competing
+  promotion and rollback by comparing readback, counts and generations.
+- [ ] Demonstrate one graph-dependent answer against a no-graph comparison,
+  one non-glossary answer and an unsupported question that abstains.
+- [ ] Independently reopen every citation. Verify authorization, removed
+  grants, edition changes, stale references and original page or line spans.
+- [ ] Record image digests, commands and separate retrieval and answer scores.
+  Keep cloud provisioning deferred until the handoff passes and is approved.
+
+## Mica v1.3 regression evidence
+
 Use the [current runbook](../specs/run-nlq-v1.3.md). The first two suites below
 run locally in Podman. Hosted CI covers only host units and ingest smoke.
 
@@ -10,6 +32,9 @@ run locally in Podman. Hosted CI covers only host units and ingest smoke.
   same request without graph abstains. Check r1, wrong pins, denied readers,
   revocation, a changed span and conflicting synthetic definitions.
 - [x] Inspect a held-out miss using `--passages` without an answer claim.
+- [x] Exercise punctuated aliases in a disposable PostgreSQL session, preserve
+  the original Mica graph key and reject partial and reversed labels. Check
+  keyword ordering, empty token handling and normalized split overlap.
 - [ ] Improve support selection on a new blind set. Preserve the original
   15 held-out cases as regression data after this first measurement.
 - [ ] Demonstrate graph-specific recall beyond the tiny Mica corpus.
