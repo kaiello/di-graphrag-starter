@@ -2,7 +2,9 @@
 
 ## Self-serve handoff
 
-See the [engineering receipt](../specs/run-starter-v1.4.md). Follow the [local acceptance gate](../specs/starter-v1.4.md#local-acceptance-gate).
+See the [engineering receipt](../specs/starter-receipt-v1.4.md) and
+[team trial checklist](../docs/acceptance.md). Follow the
+[local acceptance gate](../specs/starter-v1.4.md#local-acceptance-gate).
 DI supplies the contract, reference images and conformance suite. A delivery
 team supplies the corpus, mappings, grants and independent answer key.
 
@@ -20,6 +22,8 @@ team supplies the corpus, mappings, grants and independent answer key.
 - [x] Record image digests, commands and separate retrieval and answer scores.
   Keep cloud provisioning deferred until the handoff passes and is approved.
 
+- [ ] Confirm licensing and distribution approval with the owner before
+  transferring images or other artifacts.
 - [ ] A delivery team independently repeats the gate on its own two-revision
   pack without editing the starter or using another team's data. Review its
   receipt and record any assistance needed.

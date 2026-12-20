@@ -1,166 +1,147 @@
 # DI GraphRAG starter
 
-**Local terminal v1.4** runs a supplied text pack in its own PostgreSQL
-database. The same pipeline and query images serve different projects.
-Bring a versioned manifest, mapping and grants. Ask an English question,
-inspect ranked passages or get an exact quote with independently reopened
-evidence. The conservative selector can abstain even with a useful hit.
+Run a local, terminal-based GraphRAG stack on your own **native-text PDFs
+and UTF-8 Markdown**. The pipeline verifies sources, extracts passages with
+Docling or a line reader, embeds them with E5 and loads a typed graph into
+PostgreSQL with pgvector. Ask for ranked passages or an exact answer with
+reopened citations. The selector can abstain even when retrieval succeeds.
 
-Start from this directory with 64-bit Python 3.12, Linux amd64 Podman and
-Podman Compose. The first build needs public dependencies and E5 assets.
-Use a fresh project name for `init`. No browser, server port or API key is needed.
+| Start here | What you can do |
+| --- | --- |
+| [Quickstart](#quickstart) | Build from source and verify two editions of a fictional stage manual. |
+| [Use the reviewed images](docs/images.md) | Privately import an approved OCI pair and verify both IDs without rebuilding. |
+| [Bring your own corpus](docs/corpus.md) | Create a standalone pack, mappings and grants without editing Python or SQL. |
+| [Deploy and operate](docs/operations.md) | Run one isolated local project, inspect logs, retry, promote, roll back and recover. |
+| [Accept a handoff](docs/acceptance.md) | Check an uncoached team's evidence and return a reproducible receipt. |
+| [Plan an AWS deployment](docs/aws.md) | Review the missing adapters and approvals before a separate pilot. |
 
-```sh
+**Supported today** — one trusted operator boundary per Podman host, one
+scope per project, line-oriented English text and two declarative mapping
+rules. Start with synthetic files. Scans, other formats, new graph relations
+and production identities require additional work. No hosted inference,
+API key, browser or exposed database port is needed.
+
+## Quickstart
+
+Use Git, **64-bit Python 3.12**, PowerShell 7.3+ and a running **Linux amd64**
+Podman engine with Compose. Tested on Windows with Python 3.12.7, Podman
+5.7.1 and podman-compose 1.5.0. Allow the engine to mount the checkout.
+For a first setup, see [dependencies and connectivity](docs/operations.md#prerequisites).
+The launcher itself uses the standard library. No project-local pip install
+is needed for this quickstart.
+
+### 1. Get the code and prepare the database image
+
+Use the agreed revision. The commands below follow the repository's default
+branch. For a review, check out the PR head before continuing. Record the SHA.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+git clone https://github.com/kaiello/di-graphrag-starter.git
+Set-Location di-graphrag-starter
+git rev-parse HEAD
+python --version
+podman version --format "{{.Server.OsArch}}"
+podman compose version
+podman pull --policy=missing docker.io/pgvector/pgvector@sha256:16e62164a405447dca191079a924ee5b8a9dbf04fe53128701ffbea857b37782
+```
+
+Check for `linux/amd64`. Stop on errors. Keep this shell open and run
+all remaining commands from the checkout root.
+
+### 2. Choose one way to get the application images
+
+**Source build** — use an unused tag on this engine. This fetches and
+hash-checks the two pinned E5 assets, then builds the pipeline and query
+images. A cached rebuild can reuse layers. Record the IDs it actually returns.
+If you already have images tagged `source14`, choose a different suffix
+before building. Tags belong to the engine, across all checkouts.
+
+```powershell
+$env:DI_STARTER_TAG = 'source14'
 python -B starter.py build
-python -B starter.py theater init examples/briar
-python -B starter.py theater replay r1 0
-python -B starter.py theater ask "What does velvet hush mean?"
-python -B starter.py theater ask "What does velvet hush mean?" --no-graph
-python -B starter.py theater replay r2 1
-python -B starter.py theater search "How should I wrap the brass mask after rehearsal?"
-python -B starter.py theater ask "How should I wrap the brass mask after rehearsal?"
+python -B starter.py images
 ```
 
-Read the [runbook and verification record](specs/run-starter-v1.4.md),
-[pack contract](specs/starter-v1.4.md) and [handoff goal](GOAL.md).
-The local synthetic engineering gate is separate from another team's
-unassisted acceptance. Cloud provisioning, production auth and broader
-answer coverage remain open.
+**Exact replay** — skip the source block. Follow [private image transfer](docs/images.md)
+including `starter.py models` and the ID checks. Return here at step 3.
+A successful source build shows that the code runs. Only matching image IDs
+on the same platform establish exact application-image replay.
 
-## Replay the v1.3 Mica baseline
+### 3. Deploy Briar and verify the answer
 
-Use 64-bit Python 3.12, a running Linux amd64 Podman engine and Podman
-Compose. From the checkout root, run `python -B demo.py setup` for a fresh
-database. This fetches pinned public E5 files and builds the local index.
-If both editions are already sealed, use `python -B demo.py setup --reuse`
-instead. Then run
+Use a fresh key. If `briarlab14` already exists, replace it throughout
+the example. The two application images supply several local worker
+processes. `init` creates a dedicated database and snapshots only
+[the Briar pack](examples/briar/manifest.json). `replay` runs ingest,
+embed, graph, load and promotion with an expected generation.
 
-```sh
-python -B demo.py nlq "What does indicator drift mean?"
-python -B demo.py nlq "What does indicator drift mean?" --no-graph
-python -B demo.py nlq "What definition do I get if I follow the indicator drift cross-reference?" --passages
-python -B demo.py eval-nlq
+```powershell
+python -B starter.py briarlab14 init examples/briar
+python -B starter.py briarlab14 status
+python -B starter.py briarlab14 replay r1 0
+python -B starter.py briarlab14 ask "What does velvet hush mean?" --expect r1 --generation 1
+python -B starter.py briarlab14 ask "What does velvet hush mean?" --no-graph
+python -B starter.py briarlab14 replay r2 1
+python -B starter.py briarlab14 ask "What does velvet hush mean?" --expect r2 --generation 2
 ```
 
-The first command returns **“sensor offset: the reading shown when the vane
-rests at zero.”** Its evidence includes the redirect on physical page 1
-and the definition on r2 page 3, printed A-2. The same question without
-the graph abstains. Use `--passages` to inspect rechecked search results
-without asking the selector to make a claim. No web service is needed.
+| Check | Expected observation |
+| --- | --- |
+| Empty state | No active release and generation 0. |
+| r1, generation 1 | `curtain signal: three soft bells before the play.` on physical page 2, printed B-1. |
+| Same question with `--no-graph` | `abstained`. Ranking the definition alone cannot justify the alias. |
+| r2, generation 2 | `curtain signal: five soft bells before the play.` on physical page 3, printed B-2. |
 
-The first held-out evaluation retrieved all 11 target passages. Only
-2 of 11 supported questions received an exact answer. All four negatives
-were withheld. See the [runbook and evaluation](specs/run-nlq-v1.3.md),
-[acceptance criteria](specs/nlq-v1.3.md) and [plan](tasks/plan.md).
+### 4. Check both sources and a miss
 
-## Earlier experiments
+The IDs below belong to the published synthetic r2 pack. For other packs,
+use the `evidence_id` of **each** row returned by `ask`, plus that response's
+release and generation. `source` checks the original bytes and re-extracts
+the cited line under the current grant. It returns a verified record.
 
-The [v1 runbook](specs/run-v1.md) preserves the lower-level retrieval CLI,
-the optional synthetic web demo and the fixed-question Qwen application
-check. Its [two-generation model check failed](specs/run-v1.md#test-record-for-implementation-a5c6786).
-The current terminal path uses local retrieval and extractive selection.
+```powershell
+python -B starter.py briarlab14 source evidence:ae57113c5fd0b2bcdf42d27c5c2bef8e17040967f66d385251bed391bac03d3b --expect r2 --generation 2
+python -B starter.py briarlab14 source evidence:24ea35debd75db0f74eebde6591b845f52dee591a1e4acf9a31626426b7daee5 --expect r2 --generation 2
+python -B starter.py briarlab14 search "How should I wrap the brass mask after rehearsal?"
+python -B starter.py briarlab14 ask "How should I wrap the brass mask after rehearsal?"
+python -B starter.py briarlab14 ask "Who rings the bells?"
+```
 
-## Original ingest slice
+Open the [original PDF](examples/briar/sources/briar-r2.pdf) independently.
+Verify `velvet hush: see curtain signal.` on page 1, line 2, then the five
+bells definition on page 3, line 2. Look for `SEE_ALSO` followed by `DEFINES`.
+The wrap question should return `Wrap the brass mask in linen after rehearsal.`
+from [prop-care.md](examples/briar/sources/prop-care.md#L3). The last
+question should abstain with empty evidence. Search results alone make
+no factual claim.
 
-Work packages 0–1 cover the [v0.1 semantic contract](contracts/semantic/v0.1/README.md)
-and a replayable text ingest worker. It accepts only the three frozen synthetic
-fixtures. The original ingest commands below work independently of the database.
+Continue to [retry and rollback](docs/operations.md#retry-and-rollback) or
+stop now. `start` resumes the same project and generation.
+
+```powershell
+python -B starter.py briarlab14 stop
+```
+
+## What counts as success
+
+[Local engineering evidence](docs/acceptance.md#engineering-rehearsal)
+and the [v1.4 receipt](specs/starter-receipt-v1.4.md) cover bounded
+synthetic cases. A delivery team's independent trial is still required.
+On the earlier [Mica holdout](specs/run-nlq-v1.3.md#measured-results),
+all 11 supported targets were retrieved and only 2 received exact answers.
+Measure coverage on your own questions separately.
+
+Use the [active contract](specs/starter-v1.4.md), [goal](GOAL.md) and
+[owner checklist](docs/acceptance.md). No repository license file was
+present at the reviewed release. Confirm use and redistribution rights
+with the owner before distribution. Third-party terms apply separately.
 
 ## Local smoke
 
-From the repository root, with the Python prerequisites below installed, run
-
-```sh
-python -B -m ingest --smoke
-```
-
-The worker verifies and parses all inputs twice, compares the entire canonical
-manifest and checks the two glossary locations. Exit code 0 means both passes
-agreed. The expected report is
-
-```json
-{"files":3,"manifest_sha256":"82301b9b6cf98f22a3780e9bcc6ebb09b6a46e3482ff9027a6c0b3a7cf22071d","passes":2,"targets":[["r1",2,"A-1"],["r2",3,"A-2"]]}
-```
-
-Use 64-bit CPython 3.12 with pip and the exact versions in
-[requirements.txt](requirements.txt). The tested Windows host had Python
-3.12.7 and pip 26.0.1. For a fresh PowerShell setup with Python 3.12 on PATH,
-create a project environment once and activate it in the current shell.
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --only-binary=:all: -r requirements.txt
-```
-
-If script activation is unavailable, call `.\.venv\Scripts\python.exe` directly
-in place of `python` for installation and local commands. On Linux, use
-`python3.12 -m venv .venv` and `. .venv/bin/activate` before the same pip command.
-
-## Podman Compose smoke
-
-Use a running Linux amd64 Podman engine with access to this checkout for
-read-only bind mounts and a Compose provider supporting `run --build -T`.
-Tested on Windows with Podman client and server 5.7.1, podman-compose 1.5.0
-and Python 3.12.14 in the image. This path needs no host Python ingest
-packages. From the repository root run
-
-```sh
-podman compose run --rm --build -T ingest python -B -m ingest --smoke
-```
-
-The [Containerfile](Containerfile) pins Python 3.12 slim Bookworm by digest.
-An uncached build needs the Docker Hub base image and public Python wheels
-from PyPI. Host installation also needs those wheels. Version pins do not
-lock wheel hashes. The non-root worker runs with networking disabled and
-reads the current fixture directory through a read-only mount. Rebuild after
-changing the code, tests, requirements or inventory manifest.
-
-PDF processing uses Docling's native `docling-parse==4.7.1` with
-`docling-core==2.51.1`. It extracts the embedded text layer, without OCR,
-layout inference or a runtime model download. The Markdown path uses the
-standard library. Scanned documents and arbitrary input directories are
-outside this slice.
-
-## Inspect and test
-
-The default command prints the full stable JSON projection to stdout.
-The worker writes run metadata separately to stderr. Podman may add a
-provider banner on stderr and build output on stdout, so build first and
-omit `--build` when capturing the JSON. The reported SHA-256 covers the
-canonical UTF-8 projection before the terminal newline.
-
-| Purpose | Local | Compose after build |
-| --- | --- | --- |
-| Full manifest | `python -B -m ingest` | `podman compose run --rm -T ingest` |
-| Tests | `python -B -m unittest -v` | `podman compose run --rm -T ingest python -B -m unittest -v` |
-
-Tests use real Docling for replay and locators. They also check rejected
-inputs on temporary copies, simulate parser failures and inject divergent
-replays. A rejected batch exits nonzero without a projection. Inspect stderr
-for the failing check.
-
-## Frozen synthetic inputs
-
-The fictional Mica vane manual starts with “indicator drift: see sensor offset.”
-on physical page 1 in both revisions. A new field check in r2 moves the
-definition. Open the file in a viewer using the physical position, then
-check the printed footer and exact quote.
-
-| Input | Glossary physical page | Printed label |
-| --- | ---: | --- |
-| [Revision 1](fixtures/input/mica-r1.pdf) | 2 | A-1 |
-| [Revision 2](fixtures/input/mica-r2.pdf) | 3 | A-2 |
-| [Workshop note](fixtures/input/notes.md) | none | none |
-
-The [original text and renderer](fixtures/reproduce.py) are included for
-provenance. With optional ReportLab 4.4.9 installed, `python -B fixtures/reproduce.py`
-recreates the PDFs, note and fixture manifest in memory and checks every byte.
-It never rewrites the fixtures. ReportLab is unnecessary for ingest and tests.
-
-The worker pins [the inventory](fixtures/manifest.json) by SHA-256, checks
-exact filenames and count, verifies every raw digest before parsing and
-parses the same verified bytes. It checks each PDF page against the authored
-text digest and explicit label. Markdown uses LF and PDFs are binary in Git.
-Keep real documents and secrets out of this repository. The separate v1
-worker implements the graph acceptance case described in that contract.
+For contributors, [host setup and checks](docs/acceptance.md#host-checks)
+cover conformance and `python -B -m ingest --smoke`. That smoke exercises
+the original frozen ingest only. [Legacy commands](specs/legacy-commands.md)
+preserve the v1.3 `demo.py` path, earlier model and web experiments and
+the original Compose tests. Use `starter.py` for the current stack.

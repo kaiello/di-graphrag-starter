@@ -1,5 +1,13 @@
 # Portable starter runbook · v1.4
 
+**Reference run.** For a fresh handoff start at the [repository entry
+point](../README.md). Choose [source build](../README.md#quickstart)
+or [exact image transfer](../docs/images.md). The original commands
+below use default tag `1.4` when `DI_STARTER_TAG` is unset. Building
+can replace those tags. Use separate tags to preserve reviewed images.
+A rebuild checks source portability. Exact application replay requires
+both pinned image IDs and the same platform.
+
 Run from the checkout root. Use 64-bit Python 3.12, a running Linux amd64
 Podman engine, Podman Compose and enough disk for the images and model.
 Tested on Windows with Python 3.12.7, Podman 5.7.1 and podman-compose 1.5.0.
@@ -138,7 +146,7 @@ on its own disposable snapshots and restores them. Only the last command
 compares the receipts. A team can run its own gate alone.
 Use new keys and matching receipt paths to repeat the pair.
 
-The [receipt](starter-receipt-v1.4.md) records the results, commands,
+The [original receipt](starter-receipt-v1.4.md) records the results, commands,
 contract hashes and checked locators. The complete local JSON includes
 the source rows, edges, permits, evidence/model pairs, ranked IDs, stage
 digests and seal per release. Keep it outside Git.

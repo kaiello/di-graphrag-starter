@@ -1,6 +1,10 @@
 # Working on this starter
 
-Start with [GOAL.md](GOAL.md) and the [v1.4 runbook](specs/run-starter-v1.4.md).
+Start with [README.md](README.md), [GOAL.md](GOAL.md) and the
+[handoff checklist](docs/acceptance.md). For source builds select a fresh
+`DI_STARTER_TAG`. Preserve existing images, local projects and receipts.
+Test the documented commands from the checkout root. Verify transfer
+checksums separately from exact application IDs and platform.
 Keep each pack and its truth separate. Build from the explicit source list in
 `starter.py`. Verify both fresh projects with `conform.py` before running
 `compare_stores.py` on receipts. Keep raw run outputs under ignored `out/`.
