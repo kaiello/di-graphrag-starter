@@ -78,7 +78,9 @@ python -B starter.py theater promote r1 --generation 0
 - `ingest` verifies the whole inventory before parsing. It creates
   `work/r1/ingest.json` under the project. Docling Parse reads native text
   from physical pages. UTF-8 Markdown uses NFC and LF. Each nonblank line
-  is one passage and an exact evidence span.
+  is one passage and an exact evidence span. Only ingest can create missing
+  stage directories. The local operator must keep the directory tree stable.
+  Links, junctions and parent traversal in stage paths are rejected.
 - `embed` and `graph` independently check the projection. Each replaces
   its own versioned JSON atomically. The envelope hashes the version,
   kind, parent digest and payload in canonical JSON. Graph has no socket
@@ -120,12 +122,12 @@ fixed for a sealed release.
 
 Install the pinned host Docling requirements in a Python 3.12 environment
 for independent source comparisons. See [host setup](../README.md#local-smoke).
-After `build` use fresh project keys. These were the recorded commands.
+After `build` use fresh project keys. These commands reproduce the patch run.
 
 ```sh
-python -B conform.py briarproof examples/briar conformance/briar.json
-python -B conform.py micaproof examples/mica conformance/mica.json
-python -B compare_stores.py out/di14micaproof/receipt.json out/di14briarproof/receipt.json
+python -B conform.py briarpatch examples/briar conformance/briar.json
+python -B conform.py micapatch examples/mica conformance/mica.json
+python -B compare_stores.py out/di14micapatch/receipt.json out/di14briarpatch/receipt.json
 ```
 
 The two gates can run independently. A gate sees only its own pack and
