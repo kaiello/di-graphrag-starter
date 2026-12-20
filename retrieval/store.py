@@ -19,17 +19,18 @@ def connect(role=None):
 
 
 def migrate(c):
-    migration = Path(__file__).with_name("001.sql").read_bytes()
-    checksum = ingest.digest(migration)
     with c.transaction():
         c.execute("SELECT pg_advisory_xact_lock(10000)")
         c.execute("CREATE TABLE IF NOT EXISTS migrations (v int PRIMARY KEY, digest text)")
-        row = c.execute("SELECT digest FROM migrations WHERE v=1").fetchone()
-        if not row:
-            c.execute(migration.decode())
-            c.execute("INSERT INTO migrations VALUES (1,%s)", (checksum,))
-        elif row != (checksum,):
-            raise ValueError("Migration 001 changed")
+        for version in (1, 2):
+            migration = Path(__file__).with_name(f"{version:03}.sql").read_bytes()
+            checksum = ingest.digest(migration)
+            row = c.execute("SELECT digest FROM migrations WHERE v=%s", (version,)).fetchone()
+            if not row:
+                c.execute(migration.decode())
+                c.execute("INSERT INTO migrations VALUES (%s,%s)", (version, checksum))
+            elif row != (checksum,):
+                raise ValueError(f"Migration {version:03} changed")
 
 
 def validate(body):
@@ -141,9 +142,7 @@ def project(c):
             check_rows(c, rel, data, edges)
 
 
-def index(c):
-    from .encoder import encode
-
+def index(c, *, reuse_only=False):
     with c.transaction():
         c.execute("SELECT pg_advisory_xact_lock(10001)")
         body = snapshot(c)
@@ -154,7 +153,13 @@ def index(c):
             if prior:
                 if prior != (E5,):
                     raise ValueError("Embedding lineage mismatch")
+                stored = c.execute("SELECT eid FROM embedding WHERE rel=%s", (rel,))
+                if {eid for eid, in stored} != {d["evidence_id"] for d in data}:
+                    raise ValueError("Incomplete embeddings for sealed release")
                 continue
+            if reuse_only:
+                raise ValueError("Missing seal. Run setup to build the index.")
+            from .encoder import encode
             for d in data:
                 c.execute("INSERT INTO embedding VALUES (%s,%s,%s::vector)",
                           (rel, d["evidence_id"], encode(d["quote"])))

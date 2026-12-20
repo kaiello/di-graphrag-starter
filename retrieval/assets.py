@@ -36,10 +36,11 @@ def asset(name, directory=Path(".models"), *, download=False):
                 shutil.copyfileobj(src, dst)
             checked(temp, expected)
             try:
-                temp.replace(path)
-            except PermissionError:
-                # On Windows a competing reader may already have the winner open.
-                # Only the final digest check below can accept that file.
+                # On Windows rename never replaces a concurrent winner while
+                # the other process opens it. POSIX rename is atomic.
+                temp.rename(path)
+            except (FileExistsError, PermissionError):
+                # Only the final digest check below can accept the winner.
                 if not path.is_file():
                     raise
         finally:

@@ -5,6 +5,80 @@ Podman engine with read-only mounts from this checkout, and a Compose provider.
 Tested with Windows Python 3.12.7, Podman 5.7.1, podman-compose 1.5.0 and a
 31 GiB Linux VM. No host database, Python database driver or GPU is required.
 
+## Local search page
+
+With a fresh checkout run `python -B demo.py setup` as described below.
+With both editions already sealed, `python -B demo.py setup --reuse` rebuilds
+the same image, migrates and rechecks the synthetic projection and seal
+identities. It skips model downloads and fails on a missing seal. Run the
+following after either setup, including after editing the image inputs.
+
+```sh
+python -B demo.py web
+python -B demo.py check-app
+```
+
+Visit [127.0.0.1:8765](http://127.0.0.1:8765/). The initial keyword search
+is **sensor offset**. For the two-hop example choose **Follow reference**,
+enter **indicator drift** and click **Search**. Inspect the page 1 redirect
+and the definition on r2 page 3/A-2 or r1 page 2/A-1. Each selection checks
+the citation again. Open the IDs section to compare against CLI output.
+Open the corresponding local fixture manually if you need the original PDF.
+
+The [v1.2 API contract](evidence-v1.2.md) accepts JSON only. For example,
+in PowerShell use
+
+```powershell
+$base = 'http://127.0.0.1:8765/v1'
+$query = @{ text = 'indicator drift'; route = 'graph' } | ConvertTo-Json
+$hit = Invoke-RestMethod "$base/search" -Method Post -ContentType application/json -Body $query
+$pin = @{
+    release = $hit.release
+    generation = $hit.generation
+    scope = $hit.scope
+    evidence_id = $hit.evidence[1].evidence_id
+} | ConvertTo-Json
+Invoke-RestMethod "$base/evidence" -Method Post -ContentType application/json -Body $pin
+```
+
+The server connects as the fixed synthetic reader. The client cannot choose
+a principal. An unavailable citation yields 404 even when a later rollback
+reactivates its edition. Integrity and database failures return 503. The web
+service has no model mount or model route. Its dedicated bridge allows a
+return route for Windows port forwarding and does not enforce egress isolation.
+Only 127.0.0.1:8765 is published. All local users share test access. This demo
+has no production authentication or document server. Stop the page with
+`podman compose -p di_retrieval_v1 -f compose.retrieval.yaml stop web`.
+
+`check-app` exercises the published service, then creates a disposable
+PostgreSQL database using the pinned projection and 19 stored E5 vectors.
+It tests actual reader, limited and outsider logins, graph visibility,
+revocation, stale generations, guarded tables and migrations. The vector
+SQL check substitutes one existing stored vector for query encoding.
+The separate [browser check](../browser_check.py) needs r2 active and
+Playwright with its matching Chromium browser. Optional setup and run
+
+```sh
+python -m pip install playwright==1.62.0
+python -m playwright install chromium
+python -B browser_check.py
+```
+
+### Local v1.2 test record
+
+All 37 host tests and 18 original container tests passed. Host and Podman
+ingest smoke checks matched the pinned digest. With the pre-existing seals,
+`setup --reuse`, `web` and `check-app` passed. The CLI and Chromium
+151.0.7922.34 reopened the exact r2 definition on page 3/A-2. The browser
+check covered desktop and mobile viewport sizes, delayed search and citation
+responses after clearing the query, and a simulated unavailable citation.
+A Windows concurrent cache test exposed a replacement race. After switching
+to rename and checking the winner, 50 repetitions with synthetic bytes passed.
+
+No fresh embedding or generation calls were made for this card.
+`check`, `app-gate` and `gate` below are separate model-backed paths.
+The v1.1 application pass and the earlier compliance failure remain historical.
+
 ## Replay and inspect
 
 ```sh
@@ -54,7 +128,7 @@ Stale generations fail. The acceptance test exercises switches in its own
 temporary database and removes only that database. Replaying setup preserves
 the current selection.
 
-All services run with networking disabled and no published ports. Socket
+The database and CLI workers have networking disabled and no published ports. Socket
 access trusts the local project operator. The role-based filtering tests
 exercise the read path, not isolation from a machine administrator or anyone
 who can read this synthetic checkout. No actual customer documents belong here.
@@ -69,9 +143,10 @@ the CPU-only VM does not change the selected provider.
 
 Keyword ranking uses PostgreSQL simple full-text search. Vector ranking uses
 exact cosine similarity. Both use the materialized eligible set before any
-limit. Fusion sums `1/(60+rank)` over each lane's top K and breaks ties by
-evidence ID. The returned scores are ranking signals, not confidence estimates.
-Unknown aliases and failed preconditions yield empty evidence. Vector search
+limit. Fusion sums `1/(60+rank)` over up to `min(4K,80)` eligible rows
+per lane, breaks ties by evidence ID, then returns up to K. Scores indicate
+rank only. Unknown aliases, no hits and failed preconditions return empty
+evidence and null scope, generation and release. Vector search
 can return weak neighbors. No relevance cutoff is calibrated.
 
 `check` runs [the integration suite](../acceptance.py) with real embeddings,

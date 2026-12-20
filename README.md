@@ -1,5 +1,27 @@
 # DI GraphRAG starter
 
+## Search the manual locally
+
+Use Python 3.12, a running Linux amd64 Podman engine and Podman Compose.
+From the repository root run
+
+```sh
+python -B demo.py setup
+python -B demo.py web
+python -B demo.py check-app
+```
+
+Open [Mica manual search](http://127.0.0.1:8765/). Choose **Follow reference**,
+enter **indicator drift**, then select **Definition**. On the default r2
+edition the verified citation shows physical page 3 and printed label A-2.
+
+First setup downloads the pinned public E5 files and builds the local index.
+For an existing sealed database use `python -B demo.py setup --reuse` instead.
+The page uses keyword and graph retrieval with no model calls. Everyone
+with loopback access shares a test reader. The page shows checked excerpts
+and locators, with no PDF download. See the [runbook](specs/run-v1.md#local-search-page)
+for API examples, tests, network boundaries and shutdown.
+
 ## End-to-end local retrieval
 
 For the synthetic PostgreSQL, E5 and optional local Qwen path, follow the

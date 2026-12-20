@@ -1,4 +1,5 @@
 """Local operator CLI. Database access and ranking remain in isolated containers."""
+from http.client import HTTPConnection, HTTPException
 import json
 from pathlib import Path
 import subprocess
@@ -17,9 +18,10 @@ def run(service, *args, capture=False):
         return json.loads(result.stdout)
 
 
-def setup():
-    for name in ("model.onnx", "tokenizer.json"):
-        asset(name, download=True)
+def setup(*, reuse=False):
+    if not reuse:
+        for name in ("model.onnx", "tokenizer.json"):
+            asset(name, download=True)
     subprocess.run(["podman", "build", "-f", "Containerfile.retrieval",
                     "-t", "localhost/di-retrieval:v1", "."], check=True)
     subprocess.run([*COMPOSE, "up", "-d", "db"], check=True)
@@ -31,9 +33,36 @@ def setup():
         time.sleep(1)
     else:
         raise SystemExit("Project database did not become ready")
-    for name in ("ingest", "project", "index"):
-        run(name)
+    run("ingest")
+    run("project")
+    if reuse:
+        run("index", "python", "-m", "retrieval", "reuse")
+    else:
+        run("index")
     run("ingest", "python", "-m", "retrieval", "initialize")
+
+
+def web():
+    from retrieval.web import PUBLIC_PORT
+    existing = subprocess.run(["podman", "ps", "-aq",
+                               "--filter", "label=com.docker.compose.project=di_retrieval_v1",
+                               "--filter", "label=com.docker.compose.service=web"],
+                              check=True, stdout=subprocess.PIPE)
+    refresh = ["--force-recreate"] if existing.stdout.strip() else []
+    subprocess.run([*COMPOSE, "up", "-d", *refresh, "web"], check=True)
+    for _ in range(12):
+        conn = HTTPConnection("127.0.0.1", PUBLIC_PORT, timeout=1)
+        try:
+            conn.request("GET", "/")
+            if conn.getresponse().status == 200:
+                print(f"Open http://127.0.0.1:{PUBLIC_PORT}/")
+                return
+        except (OSError, HTTPException):
+            pass
+        finally:
+            conn.close()
+        time.sleep(0.5)
+    raise SystemExit("Local page unavailable. Check the web service and port 8765.")
 
 
 def query(*args):
@@ -46,6 +75,14 @@ def main(args):
     match args:
         case ["setup"]:
             setup()
+        case ["setup", "--reuse"]:
+            setup(reuse=True)
+        case ["web"]:
+            web()
+        case ["check-app"]:
+            from app_acceptance import check_published
+            check_published()
+            run("ingest", "python", "app_acceptance.py")
         case ["check"]:
             run("ingest", "python", "acceptance.py")
         case ["publish", edition, generation]:
@@ -59,7 +96,7 @@ def main(args):
             import answer
             answer.gate(query, application=args[0] == "app-gate")
         case _:
-            raise SystemExit("Use setup, check, publish, search, source, ask, app-gate or gate. See README.md.")
+            raise SystemExit("Use setup [--reuse], web, check-app, check, publish, search, source, ask, app-gate or gate. See README.md.")
 
 
 if __name__ == "__main__":
