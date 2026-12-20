@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import shutil
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -171,3 +172,91 @@ class HandoffTests(unittest.TestCase):
                     with self.assertRaisesRegex(di_text.Rejected, stage + " mismatch"):
                         pipeline.execute("load", "r1", 0, MICA, work)
                     path.write_bytes(original)
+
+
+class PackEdgeCases(unittest.TestCase):
+    def test_colons_only_in_definition_body(self):
+        row = {"revision_id": "rev1", "passage_id": "p1"}
+        for body in ("set to 2:1 when idle", "at 12:30", "note: keep level"):
+            claim = {**row, "quote": f"dial ratio: {body}."}
+            self.assertEqual(pack.links(claim, "glossary"),
+                             ("DEFINES", ("p1", pack.term(row, "dial ratio"))))
+        for bad in ("dial:ratio: invalid.", "dial: .", "dial: ratio: 3:2", ": definition."):
+            with self.subTest(bad=bad), self.assertRaises(di_text.Rejected):
+                pack.links({**row, "quote": bad}, "glossary")
+
+    def test_invalid_redirect_cannot_normalize_into_an_edge_or_definition(self):
+        row = {"revision_id": "rev1", "passage_id": "p1"}
+        self.assertEqual(pack.links({**row, "quote": "dial: see gear ratio."}, "glossary"),
+                         ("SEE_ALSO", (pack.term(row, "dial"), pack.term(row, "gear ratio"))))
+        for bad in ("see gear: ratio", "see gear:ratio", " see gear ratio", "See gear ratio",
+                    "see: gear ratio", "see", "see ...", "see  gear ratio"):
+            with self.subTest(bad=bad), self.assertRaises(di_text.Rejected):
+                pack.links({**row, "quote": f"dial: {bad}."}, "glossary")
+
+    def test_redirects_must_end_at_a_definition(self):
+        cfg = {"rules": {"d": "glossary"}, "access": {"r1": {}}}
+        for lines in (["a: see a."], ["a: see b.", "b: see a."],
+                      ["a: see b.", "b: see c.", "c: definition."]):
+            rows = [{"revision_id": "rev", "document": "d", "evidence_id": f"e{i}",
+                     "passage_id": f"p{i}", "quote": line} for i, line in enumerate(lines)]
+            with self.subTest(lines=lines), self.assertRaisesRegex(di_text.Rejected, "unresolved"):
+                pack.graph(cfg, {"release": "r1", "rows": rows})
+
+    def test_page_prose_keeps_the_physical_page_and_full_text_offsets(self):
+        prose = "Page breaks are ignored by the dial."
+        lines = [prose, "Body text.", "Page A-1"]
+        pages = [(1, [prose]), (2, lines)]
+        with patch.object(pack, "native_pages", return_value=pages):
+            units = list(pack.units({"format": "pdf", "labels": [None, "A-1"]}, b""))
+        text = "\n".join(lines)
+        self.assertEqual(units, [(1, None, prose), (2, "A-1", text)])
+        body = di_text.source_unit("rev", *units[1])["passages"][1]
+        self.assertEqual((body["line"], body["start"], text[body["start"]:body["end"]]),
+                         (2, len(prose) + 1, "Body text."))
+
+    def test_label_candidates_still_require_one_exact_declared_line(self):
+        for label, lines in (("A-1", []), ("A-1", ["Page B-2"]), (None, ["Page A-1"]),
+                             (None, ["page A-1"]), ("A-1", [" Page A-1 "]),
+                             ("A-1", ["Page A-1", "page B-2"]),
+                             ("A-1", ["Page A-1", "Page A-1"])):
+            pages = [(1, ["Page breaks are ignored.", *lines])]
+            with self.subTest(lines=lines), patch.object(pack, "native_pages", return_value=pages):
+                with self.assertRaisesRegex(di_text.Rejected, "printed label"):
+                    list(pack.units({"format": "pdf", "labels": [label]}, b""))
+
+    def test_missing_stage_parents_created_only_by_ingest(self):
+        with TemporaryDirectory(dir=ROOT) as tmp:
+            work = Path(tmp) / "new" / "nested" / "work"
+            with self.assertRaises((di_text.Rejected, FileNotFoundError)):
+                pipeline.execute("graph", "r1", None, MICA, work)
+            self.assertFalse(work.parent.parent.exists())
+            first = pipeline.execute("ingest", "r1", None, MICA, work)
+            self.assertEqual(pack.decode((work / "r1/ingest.json").read_bytes())["sha256"],
+                             first["digest"])
+            self.assertEqual(first, pipeline.execute("ingest", "r1", None, MICA, work))
+
+    def test_linked_stage_and_ancestors_rejected_before_writes(self):
+        with TemporaryDirectory(dir=ROOT) as tmp:
+            base = Path(tmp)
+            target = base / "target"
+            target.mkdir()
+            link = base / "r1"
+            if sys.platform == "win32":
+                import _winapi
+                _winapi.CreateJunction(str(target), str(link))
+            else:
+                link.symlink_to(target, target_is_directory=True)
+            try:
+                for work in (base, link, link / "missing/work", base / "new/../work"):
+                    for action in ("ingest", "graph"):
+                        with self.subTest(work=work, action=action), self.assertRaises(di_text.Rejected):
+                            pipeline.execute(action, "r1", None, MICA, work)
+                self.assertEqual(list(target.iterdir()), [])
+                self.assertFalse((base / "new").exists())
+                self.assertFalse((base / "work").exists())
+            finally:
+                if link.is_junction():
+                    link.rmdir()
+                else:
+                    link.unlink()
