@@ -9,6 +9,7 @@ from uuid import uuid4
 import psycopg
 from psycopg import sql
 
+import answer
 import ingest
 from retrieval import store, search
 
@@ -59,6 +60,9 @@ class Acceptance(unittest.TestCase):
             for rel, n in (("r1", 8), ("r2", 11)):
                 data, edges = store.rows(projection, rel)
                 self.assertEqual(len(data), n)
+                manual, = [r for r in projection["revisions"] if r["file"] == f"mica-{rel}.pdf"]
+                stored = db.execute("SELECT revision FROM candidate WHERE rel=%s", (rel,))
+                self.assertEqual(stored.fetchone(), (manual["revision_id"],))
                 actual = db.execute("SELECT data FROM item WHERE rel=%s", (rel,)).fetchall()
                 self.assertCountEqual([d for d, in actual], data)
                 actual = db.execute("SELECT id,kind,src,dst FROM edge WHERE rel=%s", (rel,))
@@ -124,6 +128,19 @@ class Acceptance(unittest.TestCase):
             self.assertTrue(store.publish(db, "r2", 4))
         print("PASS graph-only evidence, pinned snapshot, links, denied source and rollback")
 
+    def check_redirect_only(self, ref):
+        def limited_query(command, route, text, k_flag, k, expect_flag, edition):
+            self.assertEqual((command, k_flag, expect_flag), ("search", "--k", "--expect"))
+            return self.query(route, text, int(k), edition, role="limited")
+
+        case = answer.ask(limited_query, lambda: self.fail("Qwen must stay unloaded"), "r2")
+        hit, = case["retrieval"]["evidence"]
+        self.assertEqual(hit["evidence_id"], ref["evidence_id"])
+        self.assertEqual(case["retrieval"]["release"], "r2")
+        self.assertFalse(case["model_called"])
+        self.assertEqual(case["validation"], {"status": "abstained", "reason": "insufficient_support"})
+        print("PASS active r2 redirect-only reader abstains before Qwen")
+
     def check_routes(self, db):
         for route in ("graph", "lexical", "vector", "fusion"):
             self.assertEqual(self.query(route, expect="r1")["evidence"], [])
@@ -131,6 +148,7 @@ class Acceptance(unittest.TestCase):
         ref = self.query()["evidence"][0]
         db.execute("INSERT INTO permit VALUES ('limited','r2',%s)", (ref["evidence_id"],))
         self.assertEqual(self.query(role="limited")["evidence"], [])
+        self.check_redirect_only(ref)
         definition = self.query()["evidence"][1]
         db.execute("UPDATE permit SET eid=%s WHERE principal='limited'", (definition["evidence_id"],))
         self.assertEqual(self.query(role="limited")["evidence"], [])

@@ -12,6 +12,11 @@ python -B demo.py check
 python -B demo.py search graph "indicator drift"
 ```
 
+For the [bounded application check](specs/answers-v1.1.md), use
+`python -B demo.py app-gate` with r2 active and the optional local Qwen
+runtime from the runbook. The separate two-generation compliance test
+retains its [original failed result](specs/run-v1.md#test-record-for-implementation-a5c6786).
+
 ## Original ingest slice
 
 Work packages 0–1 cover the [v0.1 semantic contract](contracts/semantic/v0.1/README.md)

@@ -54,12 +54,12 @@ def main(args):
             print(json.dumps(query(*args), indent=2))
         case ["ask", expected]:
             import answer
-            print(json.dumps(answer.ask(query, answer.runtime(), expected), indent=2))
-        case ["gate"]:
+            print(json.dumps(answer.ask(query, answer.runtime, expected), indent=2))
+        case ["gate"] | ["app-gate"]:
             import answer
-            answer.gate(query)
+            answer.gate(query, application=args[0] == "app-gate")
         case _:
-            raise SystemExit("Use setup, check, publish, search, source, ask or gate. See README.md.")
+            raise SystemExit("Use setup, check, publish, search, source, ask, app-gate or gate. See README.md.")
 
 
 if __name__ == "__main__":

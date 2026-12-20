@@ -6,10 +6,10 @@ from psycopg.types.json import Jsonb
 
 import ingest
 from .assets import E5
+from .manual import DEFINITION, manual_revision
 
 PIN = "82301b9b6cf98f22a3780e9bcc6ebb09b6a46e3482ff9027a6c0b3a7cf22071d"
 REFERENCE = "indicator drift: see sensor offset."
-DEFINITION = "sensor offset: the reading shown when the vane rests at zero."
 EDITIONS = {"r1": (2, "A-1"), "r2": (3, "A-2")}
 
 
@@ -126,7 +126,7 @@ def project(c):
         body = snapshot(c)
         for rel in EDITIONS:
             data, edges = rows(body, rel)
-            identity = (body["scope_id"], data[0]["revision_id"], PIN)
+            identity = (body["scope_id"], manual_revision(body, rel), PIN)
             prior = c.execute("SELECT scope,revision,digest FROM candidate WHERE rel=%s",
                               (rel,)).fetchone()
             if not prior:

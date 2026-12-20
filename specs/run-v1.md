@@ -81,34 +81,67 @@ It also tests stronger hidden candidates and a semantic query with no lexical
 hit. Run `python -B -m unittest -v` with the original ingest dependencies for
 the host regression and citation validator tests.
 
-## Final optional LLM test
+## Application answers and model compliance
 
 Use host Python 3.12 with `llama-cpp-python==0.3.16`. On a new environment
 install that exact version in a virtual environment. A source build requires
 CMake and a C++ toolchain if a matching CPU wheel is unavailable. The tested
 Windows host already had this package. Retrieval and indexing work without it.
 
+After code changes, rebuild the worker before the integration suite. For the
+[bounded answer policy](answers-v1.1.md), run
+
 ```sh
-python -B demo.py gate
+python -B demo.py setup
+python -B demo.py check
+python -B demo.py ask r1
+python -B demo.py app-gate
 ```
 
 Run with r2 active. The host loads the hash-verified, Apache-2.0
 [Qwen2.5-0.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67)
 file, downloading it from the publisher if needed. The optional model uses
 four CPU threads, no GPU layers, context 2048, seed 42, temperature zero and
-at most 96 new tokens. Each case uses the same `search fusion` and `source`
-paths as the CLI. The fixed question is “What is sensor offset?”
-The model must copy one exact definition line with its evidence label or
-abstain when the requested edition is inactive. Short labels refer only to
-items in this result. A fresh source lookup must match the full cited row.
-Unsupported model text never becomes a citation. The original structured
-response remains available even if validation rejects the reply.
+at most 96 new tokens. The only question is “What is sensor offset?”
 
-`python -B demo.py ask r2` runs the individual positive case. The gate runs
-both this case and the wrong-release r1 case with real generation and writes
-the raw prompts, responses, usage, evidence and validator outcomes to
-`out/llm-gate.json`. This is a bounded extractive test, not a general chat API.
-The CLI exits nonzero if either case fails.
+`ask` searches the requested edition through the same release-pinned fusion
+path as the CLI. The edition is a precondition. Empty evidence produces
+`no_verified_evidence`. Genuine evidence lacking the authored definition
+produces `insufficient_support`. Both return an application abstention with
+`model_called: false` and null prompt, raw response and usage. Neither loads
+nor downloads Qwen. Retrieval can still use E5. Operational errors propagate.
+
+With support, the model must copy the exact definition and its evidence
+label. A fresh source lookup must match the cited row including the revision
+and locator. The structured evidence remains authoritative if validation fails.
+
+- `app-gate` requires one real r2 generation with verified evidence and a
+  deterministic r1 abstention. Reports go to `out/app-gate-<id>.json`.
+  The real r2 redirect-only entitlement check runs separately in `check` on
+  the disposable database.
+- `python -B demo.py gate` is the original model-compliance experiment.
+  It still requires two real generations, including exact `ABSTAIN` from
+  the model on the empty case. New reports go to `out/llm-compliance-<id>.json`.
+  Application abstention does not demonstrate model compliance.
+
+Both gates exit nonzero on a failed expectation. Reports stay local.
+The read-only GitHub Actions workflow runs host unit tests and synthetic
+ingest smoke on Python 3.12. Podman integration, PostgreSQL and real model
+generation remain local checks.
+
+## Application v1.1 test record
+
+All 31 host tests and the ingest smoke passed. The rebuilt baseline image
+passed its 18 original tests and produced the same manifest digest. The
+rebuilt retrieval worker passed `setup` and `check`, including the active r2
+reader who could see only the redirect and received `insufficient_support`.
+Normal test database cleanup succeeded.
+
+The application gate passed. The local Qwen generation cited the exact
+definition on r2 page 3/A-2, line 2, span [9,70). Its source lookup matched.
+The r1 precondition returned `no_verified_evidence`. Neither abstention
+invoked Qwen. The historical model-compliance experiment was not rerun,
+and the archived transcript digest below was unchanged.
 
 ## Test record for implementation a5c6786
 
@@ -143,5 +176,5 @@ E1 resolved to
 `evidence:ba70b3ca0efc1ebc6b9091b83f30bcac4791b2b3a6a4e66dc0587e72c5023c0d`.
 The local, untracked raw transcript is `out/llm-gate.json` (6,797 bytes,
 SHA-256 `7dadc0d096135a19596ec09f6d7dd67212e34e0da2aaabf8cf16c6fc7498eb86`).
-Running the gate again replaces that file. No clean Windows runtime install,
+The v1.1 commands leave this original file intact. No clean Windows runtime install,
 general QA benchmark, offline build or production authorization test was run.

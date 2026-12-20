@@ -2,6 +2,7 @@
 from hashlib import file_digest
 from pathlib import Path
 import shutil
+from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
 
 E5 = "intfloat/e5-small-v2/resolve/ffb93f3bd4047442299a41ebb6fa998a38507c52"
@@ -27,10 +28,20 @@ def asset(name, directory=Path(".models"), *, download=False):
     remote, expected = FILES[name]
     path = directory / name
     if download and not path.exists():
-        directory.mkdir(exist_ok=True)
-        temp = path.with_suffix(".part")
-        with urlopen("https://huggingface.co/" + remote, timeout=120) as src, temp.open("wb") as dst:
-            shutil.copyfileobj(src, dst)
-        checked(temp, expected)
-        temp.replace(path)
+        directory.mkdir(parents=True, exist_ok=True)
+        handle = NamedTemporaryFile(dir=directory, prefix=name + ".", suffix=".part", delete=False)
+        temp = Path(handle.name)
+        try:
+            with handle as dst, urlopen("https://huggingface.co/" + remote, timeout=120) as src:
+                shutil.copyfileobj(src, dst)
+            checked(temp, expected)
+            try:
+                temp.replace(path)
+            except PermissionError:
+                # On Windows a competing reader may already have the winner open.
+                # Only the final digest check below can accept that file.
+                if not path.is_file():
+                    raise
+        finally:
+            temp.unlink(missing_ok=True)
     return checked(path, expected)
