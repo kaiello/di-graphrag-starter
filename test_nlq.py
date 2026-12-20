@@ -3,12 +3,21 @@ from contextlib import nullcontext
 import unittest
 from unittest.mock import patch
 
+import di_text
+from portable import pack
 from retrieval import nlq, search
 
 
 def row(key, quote):
     return {"evidence_id": key, "quote": quote, "line": 2, "source_unit_id": key,
             "file": "sample.pdf", "revision_id": "a"}
+
+
+def markdown_rows(gap="", *, release="r2", title="# Field check"):
+    raw = f"{title}\n{gap}\nTurn the paper dial until the blue dot appears.\n".encode()
+    item = {"document": "instructions", "revision": "v1", "file": "steps.md",
+            "format": "markdown", "labels": [], "sha256": di_text.digest(raw)}
+    return list(pack.extract({"scope": di_text.identifier("scope", "workshop")}, release, item, raw))
 
 
 class Selection(unittest.TestCase):
@@ -40,6 +49,42 @@ class Selection(unittest.TestCase):
         self.assertEqual(nlq.select(q, [heading, step], []), [])
         heading["source_unit_id"] = step["source_unit_id"]
         self.assertEqual(nlq.select(q, [heading, step], []), [heading, step])
+
+    def test_markdown_heading_qualifies_only_the_adjacent_step(self):
+        q = "How do I perform the field check?"
+        heading, step = markdown_rows()
+        self.assertEqual((heading["line"], step["line"], step["start"] - heading["end"]),
+                         (1, 3, 2))
+        self.assertEqual(nlq.select(q, [step, heading], []), [heading, step])
+        self.assertEqual(nlq.select(q, [step], []), [])
+        self.assertEqual(nlq.select(q, markdown_rows(title="Field check"), []), [])
+        # Never infer adjacency from rank or the absence of an intervening hit.
+        for gap in ("Check the dial first.", " ", "\n"):
+            with self.subTest(gap=gap):
+                rows = markdown_rows(gap)
+                self.assertEqual(nlq.select(q, [rows[0], rows[-1]], []), [])
+
+    def test_heading_support_cannot_cross_release_scope_or_revision(self):
+        q = "How do I perform the field check?"
+        heading, step = markdown_rows()
+        previous = markdown_rows(release="r1")[0]
+        self.assertEqual(previous["evidence_id"], heading["evidence_id"])
+        for other in (previous, dict(heading, scope="elsewhere"),
+                      dict(heading, revision_id="another"), dict(heading, source_unit_id="another")):
+            self.assertEqual(nlq.select(q, [other, step], []), [])
+
+    def test_heading_answer_reauthorizes_both_citations_on_one_pin(self):
+        q = "How do I perform the field check?"
+        heading, step = markdown_rows()
+        pin = (heading["scope"], "r2", 2)
+        for pair, expected in [([heading, step], [heading, step]), ([None, step], []),
+                               ([heading, None], []), ([markdown_rows(release="r1")[0], step], [])]:
+            with patch.object(search, "request", return_value=nullcontext(pin)), \
+                    patch.object(search, "ranked", return_value=[step, heading]), \
+                    patch.object(search, "reopen", side_effect=pair):
+                actual = nlq.ask(None, q, expect="r2", generation=2, graph=False)
+                self.assertEqual(actual["evidence"], expected)
+                self.assertEqual(actual["status"], "answered" if expected else "abstained")
 
     def test_invalid_and_stale_preconditions_skip_ranking(self):
         for q in ("", "   ", "x"*513, "a\0b"):

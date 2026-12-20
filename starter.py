@@ -10,7 +10,7 @@ import time
 from uuid import uuid4
 
 from di_text import canonical, digest
-from portable.pack import config, original, read, require
+from portable.pack import config, generation as parse_generation, original, read, require
 from retrieval.assets import FILES, asset
 
 BASE = Path(__file__).resolve().parent
@@ -59,7 +59,7 @@ def models(*, download=False):
 
 def image_name(target):
     # Source builds and privately loaded images may share an engine.
-    tag = os.environ.get("DI_STARTER_TAG", "1.4")
+    tag = os.environ.get("DI_STARTER_TAG", "1.4.1")
     require(re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", tag), "invalid DI_STARTER_TAG")
     return f"localhost/di-{target}:{tag}"
 
@@ -251,8 +251,7 @@ def main(args):
         case [name, ("start" | "stop") as command]:
             return lifecycle(name, command)
         case [name, "replay", rel, generation]:
-            require(re.fullmatch("[0-9]{1,19}", generation) and int(generation) < 2**63,
-                    "invalid generation")
+            parse_generation(generation)
             for stage in ("ingest", "embed", "graph", "load", "promote"):
                 extra = ["--generation", generation] if stage in ("load", "promote") else []
                 result = worker(name, [stage, rel, *extra])

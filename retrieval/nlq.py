@@ -44,6 +44,21 @@ def concepts(tokens):
     return {FORMS.get(w, w) for w in tokens if w not in FILLER and w not in REFERENCE}
 
 
+def _heading_key(row):
+    # An unchanged file can keep its unit and evidence IDs across releases.
+    return row.get("scope"), row.get("release"), row["revision_id"], row["source_unit_id"]
+
+
+def _adjacent(heading, step):
+    if step["line"] == 2:
+        return True
+    # Two LF characters between spans prove that line 2 was empty, even
+    # when an intervening passage would be absent from the eligible hits.
+    return (step["line"] == 3 and step["file"].endswith(".md")
+            and re.match(r"#{1,6}[ \t]+\S", heading["quote"])
+            and step["start"] == heading["end"] + 2)
+
+
 def select(question, rows, chains):
     """Require explicit content coverage in one line or one supported relation."""
     tokens = set(words(question))
@@ -52,7 +67,7 @@ def select(question, rows, chains):
     if not needed or tokens & {"why", "not", "never", "and", "or", "who", "where", "without"}:
         return []
     # Adjacent headings qualify a step only when both lines are eligible.
-    headings = {r["source_unit_id"]: r for r in rows
+    headings = {_heading_key(r): r for r in rows
                 if r["line"] == 1 and not r["quote"].endswith(".")}
     matches = {}
     for support in [[r] for r in rows] + chains:
@@ -85,9 +100,9 @@ def select(question, rows, chains):
             if not alias <= needed:
                 continue
             have |= alias
-        elif row["line"] == 2 and not needed <= have and not colon:
-            heading = headings.get(row["source_unit_id"])
-            if heading and heading["revision_id"] == row["revision_id"]:
+        elif row["line"] in (2, 3) and not needed <= have and not colon:
+            heading = headings.get(_heading_key(row))
+            if heading and _adjacent(heading, row):
                 have |= concepts(words(heading["quote"]))
                 support = [heading, row]
         if not needed <= have:
