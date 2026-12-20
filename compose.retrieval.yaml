@@ -1,0 +1,41 @@
+x-worker: &worker
+  image: localhost/di-retrieval:v1
+  network_mode: none
+  environment: &pg
+    PGHOST: /var/run/postgresql
+    PGDATABASE: postgres
+    PGUSER: postgres
+  volumes:
+    - pg_socket:/var/run/postgresql
+    - ./fixtures/input:/app/fixtures/input:ro
+    - ./.models:/models:ro
+
+services:
+  db:
+    image: docker.io/pgvector/pgvector@sha256:16e62164a405447dca191079a924ee5b8a9dbf04fe53128701ffbea857b37782
+    network_mode: none
+    command: ["postgres", "-c", "listen_addresses="]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: reject
+      POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - pg_socket:/var/run/postgresql
+  ingest:
+    <<: *worker
+    command: ["python", "-m", "retrieval", "ingest"]
+  project:
+    <<: *worker
+    command: ["python", "-m", "retrieval", "project"]
+  index:
+    <<: *worker
+    command: ["python", "-m", "retrieval", "index"]
+  query:
+    <<: *worker
+    environment:
+      <<: *pg
+      PGUSER: reader
+    entrypoint: ["python", "-m", "retrieval"]
+volumes:
+  pg_data:
+  pg_socket:

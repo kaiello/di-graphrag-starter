@@ -6,3 +6,10 @@
 !fixtures/
 fixtures/*
 !fixtures/manifest.json
+!Containerfile.retrieval
+!acceptance.py
+!answer.py
+!retrieval/
+!retrieval/*.py
+!retrieval/*.sql
+!retrieval/requirements.txt
