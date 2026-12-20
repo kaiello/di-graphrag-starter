@@ -1,17 +1,33 @@
 # DI GraphRAG starter
 
-The [next goal](GOAL.md) is a self-serve terminal starter. A team should be
-able to supply text PDFs, Markdown, a manifest and mappings without editing
-Python or SQL. The [four-stage design and handoff gate](specs/starter-v1.4.md)
-are proposed work. The pipeline and query images described there are not
-available yet.
+**Local terminal v1.4** runs a supplied text pack in its own PostgreSQL
+database. The same pipeline and query images serve different projects.
+Bring a versioned manifest, mapping and grants. Ask an English question,
+inspect ranked passages or get an exact quote with independently reopened
+evidence. The conservative selector can abstain even with a useful hit.
 
-**Current v1.3** runs on the frozen synthetic Mica manual and workshop note.
-Ask a free-form English question, inspect edition-bound passages or request
-a verbatim answer. The selector abstains when it cannot establish support.
-No frontend is needed.
+Start from this directory with 64-bit Python 3.12, Linux amd64 Podman and
+Podman Compose. The first build needs public dependencies and E5 assets.
+Use a fresh project name for `init`. No browser, server port or API key is needed.
 
-## Run the terminal app
+```sh
+python -B starter.py build
+python -B starter.py theater init examples/briar
+python -B starter.py theater replay r1 0
+python -B starter.py theater ask "What does velvet hush mean?"
+python -B starter.py theater ask "What does velvet hush mean?" --no-graph
+python -B starter.py theater replay r2 1
+python -B starter.py theater search "How should I wrap the brass mask after rehearsal?"
+python -B starter.py theater ask "How should I wrap the brass mask after rehearsal?"
+```
+
+Read the [runbook and verification record](specs/run-starter-v1.4.md),
+[pack contract](specs/starter-v1.4.md) and [handoff goal](GOAL.md).
+The local synthetic engineering gate is separate from another team's
+unassisted acceptance. Cloud provisioning, production auth and broader
+answer coverage remain open.
+
+## Replay the v1.3 Mica baseline
 
 Use 64-bit Python 3.12, a running Linux amd64 Podman engine and Podman
 Compose. From the checkout root, run `python -B demo.py setup` for a fresh

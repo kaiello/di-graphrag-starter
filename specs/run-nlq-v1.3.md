@@ -2,8 +2,8 @@
 
 This runbook covers the [v1.3 Mica baseline](nlq-v1.3.md) and its
 [maintenance patch](https://github.com/kaiello/di-graphrag-starter/commit/c74ca54a5b9a3ef6652254dd21caf7eafca4303d).
-The [self-serve goal](../GOAL.md) and [proposed v1.4 design](starter-v1.4.md)
-require a separate team handoff. The current commands cannot onboard
+The [self-serve goal](../GOAL.md) and [v1.4 starter](run-starter-v1.4.md)
+require a separate team handoff. These v1.3 commands cannot onboard
 arbitrary team manifests. See the [earlier runbook](run-v1.md) for model
 pins and historical experiments.
 

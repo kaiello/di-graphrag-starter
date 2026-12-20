@@ -7,12 +7,14 @@ authorized corpus, inspect passages and get source-grounded answers to some
 questions. When the evidence is insufficient, conflicting, stale or withheld,
 the application should abstain. No frontend is planned.
 
-**Next milestone — design only.** Another team must demonstrate this workflow
-on a different synthetic corpus with two revisions. DI owns the versioned
-contract, reference images and conformance tests. Delivery teams own their
-documents, mappings, access configuration and expected answers.
+**Next review.** The [local v1.4 implementation](specs/run-starter-v1.4.md)
+includes an isolated engineering replay. Ask a separate team to run unchanged
+images without coaching on a different synthetic corpus with two revisions.
+DI owns the versioned contract, reference images and conformance tests.
+Delivery teams own their documents, mappings, access configuration and
+expected answers.
 
-## What the team should be able to run
+## Local starter stages
 
 1. Ingest native text with Docling for PDF and a deterministic Markdown reader.
    Produce a versioned manifest, passages, source locators and file digests.
@@ -26,17 +28,17 @@ documents, mappings, access configuration and expected answers.
    Markdown line and span for each factual claim.
 
 Start locally with two OCI images, pipeline and query, plus Compose, local
-files and PostgreSQL. See the [proposed starter specification](specs/starter-v1.4.md)
+files and PostgreSQL. See the [starter specification](specs/starter-v1.4.md)
 for the handoff gate and the deferred AWS profile. No infrastructure or
 real-corpus onboarding is part of this change.
 
-## What works today
+## Prior baseline and limits
 
 [Terminal v1.3](specs/nlq-v1.3.md) is tied to the synthetic Mica fixtures,
 their pinned inventory and one authored glossary relationship. It combines
 local E5 with keyword search, follows authorized references and can return
 one exact line. `--passages` exposes ranked excerpts independently. The
-current CLI cannot accept arbitrary team corpora or mappings.
+v1.3 CLI cannot accept arbitrary team corpora or mappings.
 
 The first held-out evaluation retrieved all 11 target passages. Graph
 expansion supplied two more complete paths but added no held-out answers.

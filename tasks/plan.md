@@ -1,8 +1,9 @@
 # Self-serve terminal GraphRAG plan
 
-The next milestone is [proposed v1.4](../specs/starter-v1.4.md). The acceptance
-test is a second team's successful local handoff using unchanged images and
-a different two-revision synthetic corpus. This plan describes future work.
+The [v1.4 implementation](../specs/starter-v1.4.md) has a
+[local replay](../specs/run-starter-v1.4.md). The remaining handoff is a
+second team's unassisted run using the same images and its own project.
+Keep the two databases, source inventories and evidence oracles separate.
 
 1. **Contract and inputs.** DI defines the versioned manifest, mapping rules
    and validation examples. A delivery team supplies its own source inventory,
@@ -23,7 +24,7 @@ a different two-revision synthetic corpus. This plan describes future work.
    only with separate approval. Keep real documents, shared hosting, deployment
    and frontend work outside the current change.
 
-## Current baseline
+## Earlier baseline
 
 The [v1.3 terminal path](../specs/nlq-v1.3.md) supports only the Mica fixtures.
 Its 40 cases are regression data. Retain prior failures and use a fresh

@@ -1,28 +1,32 @@
 # Terminal GraphRAG verification
 
-## Proposed self-serve handoff
+## Self-serve handoff
 
-All items are open. Follow the [local acceptance gate](../specs/starter-v1.4.md#local-acceptance-gate).
+See the [engineering receipt](../specs/run-starter-v1.4.md). Follow the [local acceptance gate](../specs/starter-v1.4.md#local-acceptance-gate).
 DI supplies the contract, reference images and conformance suite. A delivery
 team supplies the corpus, mappings, grants and independent answer key.
 
-- [ ] Run the unchanged pipeline and query images via local Compose with a
+- [x] Run the unchanged pipeline and query images via local Compose with a
   second synthetic corpus and two revisions. No Python or SQL edits.
-- [ ] Inspect the versioned manifest, evidence IDs, source digests and
+- [x] Inspect the versioned manifest, evidence IDs, source digests and
   locators, E5 index and matching query profile. Validate the typed graph
   separately from the database load.
-- [ ] Verify an empty-database load, identical rerun, failed load, competing
+- [x] Verify an empty-database load, identical rerun, failed load, competing
   promotion and rollback by comparing readback, counts and generations.
-- [ ] Demonstrate one graph-dependent answer against a no-graph comparison,
+- [x] Demonstrate one graph-dependent answer against a no-graph comparison,
   one non-glossary answer and an unsupported question that abstains.
-- [ ] Independently reopen every citation. Verify authorization, removed
+- [x] Independently reopen every citation. Verify authorization, removed
   grants, edition changes, stale references and original page or line spans.
-- [ ] Record image digests, commands and separate retrieval and answer scores.
+- [x] Record image digests, commands and separate retrieval and answer scores.
   Keep cloud provisioning deferred until the handoff passes and is approved.
+
+- [ ] A delivery team independently repeats the gate on its own two-revision
+  pack without editing the starter or using another team's data. Review its
+  receipt and record any assistance needed.
 
 ## Mica v1.3 regression evidence
 
-Use the [current runbook](../specs/run-nlq-v1.3.md). The first two suites below
+Use the [v1.3 runbook](../specs/run-nlq-v1.3.md). The first two suites below
 run locally in Podman. Hosted CI covers only host units and ingest smoke.
 
 - [x] Check the real PostgreSQL and E5 paths with `python -B demo.py check`.
