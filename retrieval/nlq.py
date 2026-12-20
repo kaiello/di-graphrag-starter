@@ -108,11 +108,12 @@ def confirm(c, pin, support):
         return all(search.reopen(c, current, row["evidence_id"]) == row for row in support)
 
 
-def ask(c, question, *, expect=None, generation=None, graph=True, trace=None):
+def ask(c, question, *, expect=None, generation=None, graph=True, trace=None, passages=False):
     if (not question.strip() or len(question) > 512 or "\0" in question
             or generation is not None and not 1 <= generation < 2**63):
         raise ValueError("Expected a nonblank question up to 512 characters and a positive generation")
-    withheld = {"status": "abstained", "evidence": []}
+    withheld = ({"status": "search_results", "passages": [], "paths": []} if passages else
+                {"status": "abstained", "evidence": []})
     with search.request(c, expect) as pin:
         if not pin or (generation is not None and generation != pin[2]):
             return withheld
@@ -127,9 +128,16 @@ def ask(c, question, *, expect=None, generation=None, graph=True, trace=None):
         if trace is not None:
             trace.update(ranked=[r["evidence_id"] for r in rows],
                          expanded=[[r["evidence_id"] for r in path] for path in chains])
-        support = select(question, rows, chains)
+        if passages:
+            support = rows + [r for path in chains for r in path if r not in rows]
+        else:
+            support = select(question, rows, chains)
     if not support or not confirm(c, pin, support):
         return withheld
+    if passages:
+        return {"status": "search_results", "scope": pin[0], "release": pin[1],
+                "generation": pin[2], "passages": hits,
+                "paths": [{"steps": ["SEE_ALSO", "DEFINES"], "rows": path} for path in chains]}
     return {"status": "answered", "answer": support[-1]["quote"],
             "answer_evidence_id": support[-1]["evidence_id"], "evidence": support,
             "scope": pin[0], "release": pin[1], "generation": pin[2],

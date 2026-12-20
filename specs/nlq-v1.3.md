@@ -44,6 +44,24 @@ Invalid inputs and operational errors fail separately with a nonzero exit.
    acceptance and the terminal entry point. Record results, commands and limits
    before opening a separate draft. Keep the existing UI unchanged.
 
+## Separate search output after the first blind run
+
+At frozen commit `4651fd2`, the target was retrieved for all 11 supported
+held-out questions, but only two were answered. Keep this answer policy and
+the first-run record intact. Make search independently usable even when a
+question is too complex for extractive selection.
+
+- Add `--passages` as a retrieval-only mode to the same terminal command.
+  It never emits an answer or represents neighbors as supporting a claim.
+  Return up to five ranked passages plus any verified alias paths, with the
+  exact lane ranks and the source locators. Weak matches are possible.
+- Reuse the same candidate selection, release checks and fresh readback.
+  Suppress the whole set on a stale generation, revoked grant or mismatched
+  row. Missing pins and denied searches return the same empty shape.
+- Verify a held-out miss through the public CLI in both modes. Check the
+  limited and denied roles and confirm no ranking or graph changes from
+  the frozen run by repeating the complete benchmark.
+
 ## Limits
 
 Use only the frozen fictional manual and workshop note. No hosted inference,

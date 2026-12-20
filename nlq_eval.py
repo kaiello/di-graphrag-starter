@@ -148,10 +148,9 @@ def main():
         assert store.publish(db, "r2", 0)
         alias = truth(projection, "r2", "alias")
         db.execute("INSERT INTO permit VALUES ('limited','r2',%s)", (alias["evidence_id"],))
-        suites = {"dev": DEV}
-        held = Path("nlq_holdout.json")
-        if held.is_file():
-            suites["held"] = json.loads(held.read_text())
+        held = json.loads(Path("nlq_holdout.json").read_text(encoding="utf-8"))
+        assert len(held) == 15 and not {q[0] for q in held} & {q[0] for q in DEV}
+        suites = {"dev": DEV, "held": held}
         for name, cases in suites.items():
             for graph in (False, True):
                 report = evaluate(db, projection, cases, graph)
@@ -160,7 +159,14 @@ def main():
                     assert not report["false_answers"]
                     assert report["graph_answers"] == (3 if graph else 0)
                     assert report["exact"] == (16 if graph else 13)
+        question = "What does indicator drift mean?"
+        empty = {"status": "search_results", "passages": [], "paths": []}
+        with store.connect("outsider") as denied:
+            assert nlq.ask(denied, question, passages=True) == empty
         with store.connect("limited") as limited:
+            results = nlq.ask(limited, question, passages=True)
+            assert not results["paths"] and "answer" not in results
+            assert [r["evidence_id"] for r in results["passages"]] == [alias["evidence_id"]]
             response = nlq.ask(limited, "Which term does indicator drift reference?")
             assert response["answer_evidence_id"] == alias["evidence_id"]
             pin = (response["scope"], response["release"], response["generation"])
@@ -170,6 +176,13 @@ def main():
             assert store.publish(db, "r1", pin[2])
             assert store.publish(db, "r2", pin[2]+1)
             assert not nlq.confirm(reader, pin, response["evidence"])
+            assert nlq.ask(reader, question, generation=pin[2], passages=True) == empty
+            results = nlq.ask(reader, question, passages=True)
+            assert len(results["passages"]) == nlq.K and "answer" not in results
+            chain, = results["paths"]
+            assert chain["steps"] == ["SEE_ALSO", "DEFINES"]
+            for key, row in zip(("alias", "definition"), chain["rows"], strict=True):
+                assert truth(projection, "r2", key).items() <= row.items()
         print("PASS limited redirect, revocation and stale-generation reopen")
 
 

@@ -1,0 +1,17 @@
+[
+  ["What term does the manual point me to for indicator drift?","alias"],
+  ["Which reading does the manual call sensor offset?","definition"],
+  ["What does the term referenced under indicator drift mean?","definition",{"support":"alias"}],
+  ["What definition do I get if I follow the indicator drift cross-reference?","definition",{"support":"alias"}],
+  ["What should I turn during the field check?","instruction",{"support":"heading"}],
+  ["How do I know when to stop turning the paper dial?","instruction"],
+  ["What color is the dot I should look for?","instruction"],
+  ["What do the two Mica vane manuals describe?","subject"],
+  ["Is the tabletop display real or fictional?","subject"],
+  ["Why did the glossary move in the second edition?","change"],
+  ["Which revision of the Mica vane manual is this?","title"],
+  ["How many degrees should I turn the paper dial?",null],
+  ["What units are used to measure sensor offset?",null],
+  ["Who wrote the Mica vane manual?",null],
+  ["What causes indicator drift?",null]
+]

@@ -51,6 +51,19 @@ class Selection(unittest.TestCase):
                 result = nlq.ask(None, "What is the term?", expect="r1", generation=2)
                 self.assertEqual(result, {"status": "abstained", "evidence": []})
 
+    def test_search_output_never_asserts_support_and_fails_closed(self):
+        pin = ("scope", "r2", 1)
+        hit = row("a", "A passage about a different topic.")
+        with patch.object(search, "request", return_value=nullcontext(pin)), \
+                patch.object(search, "ranked", return_value=[{**hit, "lanes": {}, "score": 1}]), \
+                patch.object(search, "reopen", side_effect=[hit, None]):
+            args = dict(graph=False, passages=True)
+            result = nlq.ask(None, "Unknown example?", **args)
+            self.assertEqual(result["passages"][0]["quote"], hit["quote"])
+            self.assertNotIn("answer", result)
+            self.assertEqual(nlq.ask(None, "Unknown example?", **args),
+                             {"status": "search_results", "passages": [], "paths": []})
+
     def test_fresh_snapshot_rechecks_the_whole_chain(self):
         pin = ("scope", "r2", 1)
         a, b = row("a", "index stripe: see guide mark."), row("b", "guide mark: a stripe.")
