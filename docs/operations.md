@@ -12,7 +12,7 @@ PowerShell 7.3+ for the shell examples. On Windows, start your configured
 Podman machine before `podman version`. On a Linux host validate file
 permissions, SELinux policy and peer UID mapping before accepting a run.
 Native Linux host setup has not been independently rehearsed. With
-a POSIX shell use `export DI_STARTER_TAG=source14`, `python3.12` and
+a POSIX shell use `export DI_STARTER_TAG=source141`, `python3.12` and
 `.venv/bin/python`. The remaining plain `starter.py` invocations take the
 same arguments. The PowerShell pack and transfer examples need PowerShell.
 
@@ -39,24 +39,48 @@ offline or first-machine guarantee.
 ## What init deploys
 
 Choose an unused project key of 2–29 lowercase letters and digits, starting
-with a letter. `python -B starter.py briarlab14 init examples/briar`
-validates configuration, checks local E5 files and app images, then creates
-a snapshot and starts six services. It refuses an existing project.
-Raw inventory digests are checked inside the worker at ingest.
+with a letter. `python -B starter.py briarlab141 init examples/briar`
+validates the inventory and every raw source digest before creating the
+project. It checks E5 and local image IDs, takes a snapshot and starts
+six services. Workers recheck source bytes at ingest and citation reopen.
+On first boot the entrypoint runs a temporary server on the same socket.
+Readiness requires the final PostgreSQL process as PID 1 and a successful
+`pg_isready` on `/run/di/socket`. Run `status` to initialize the schema
+before testing an unpublished database.
 
-| Shared on the engine or checkout | Dedicated to `briarlab14` |
+| Shared on the engine or checkout | Dedicated to `briarlab141` |
 | --- | --- |
-| Image store, build cache, tags and base DB image | Compose project `di14briarlab14` and its six container IDs |
-| Checkout-local E5 files and host code | `out/di14briarlab14/pack` snapshot and `work/<release>/` handoffs |
-| Host and Podman administrative access | Named `di14briarlab14_pg_data` and `di14briarlab14_pg_socket` volumes |
+| Image store, build cache, tags and base DB image | Compose project `di14briarlab141` and its six container IDs |
+| E5 download cache, host code and peer map templates | `out/di14briarlab141/pack` snapshot and `work/<release>/` handoffs |
+| Host and Podman administrative access | Named `di14briarlab141_pg_data` and `di14briarlab141_pg_socket` volumes |
 
 `DI_STARTER_TAG` selects both app tags for build, inspection, init and
-conformance. Default `1.4` preserves older commands. Use `source14` for
-source and `handoff14` for the private import example. Set it again in new
+conformance. The runtime default is `1.4.1`. Use an unused source tag
+such as `source141` if the default is taken. Reserve `handoff141` for the
+private import example. Set it again in new
 shells. Reusing a tag may move it. Existing projects use their recorded
 container IDs in `services.json`. Keep the checkout and bind mounts in place
-even when stopped. Use a separate checkout for changes to shared model or
-database configuration files.
+even when stopped. Use the matching checkout for earlier projects.
+
+### Linux file access
+
+Use a trusted, operator-owned checkout, cache and output tree. Keep other
+writers out during init. The launcher rejects linked output and model roots.
+On POSIX each new project has a private `0700` parent. The pack directories
+inside are `0755`, and the new source, configuration, E5 and peer file copies
+are `0644`. Only the required children are mounted read-only into each worker.
+The private parent is never mounted. These permissions allow distinct UIDs to
+read the selected copies even under umask `0077`. Original files, existing
+shared directories and the model cache keep their modes. Budget for an
+additional E5 copy per project.
+
+Use rootless Podman with the host operator mapped to container UID 0.
+The pipeline and loader share that UID for the `0700` work directory and
+private stage files. Verify the mapping and SELinux policy on the target
+host. If the mapping differs, stop and correct the deployment environment.
+Keep capability drops in place. Avoid recursive permission changes.
+Windows bind permissions follow the host and VM. Use restrictive host ACLs
+and a dedicated trusted environment for each team.
 
 The pipeline has the work directory and no DB socket. The loader uses
 the same image, reads the stages and administers PostgreSQL. Three query
@@ -79,12 +103,12 @@ On a **new** initialized project at generation 0 these commands do the
 work of `replay r1 0`. Substitute your project key and declared release.
 
 ```powershell
-python -B starter.py briarlab14 ingest r1
-python -B starter.py briarlab14 embed r1
-python -B starter.py briarlab14 graph r1
-python -B starter.py briarlab14 load r1 --generation 0
-python -B starter.py briarlab14 status
-python -B starter.py briarlab14 promote r1 --generation 0
+python -B starter.py briarlab141 ingest r1
+python -B starter.py briarlab141 embed r1
+python -B starter.py briarlab141 graph r1
+python -B starter.py briarlab141 load r1 --generation 0
+python -B starter.py briarlab141 status
+python -B starter.py briarlab141 promote r1 --generation 0
 ```
 
 Inspect `ingest.json`, `embed.json` and `graph.json` under the release's
@@ -98,28 +122,35 @@ generation 0. Only promotion changes the active
 pointer. Keep all inputs and work files for rollback. A stale generation
 requires a new status read and an explicit decision about the active release.
 
+Use 1–19 ASCII decimal digits up to 9223372036854775807. Generation 0
+belongs to the unpublished state and can guard a first load or promotion.
+Explicit read pins must be positive. Unpinned `ask` and `search` after
+schema initialization with no active release return no evidence. Supply
+both `--expect` and `--generation` to `source`. A stale valid pin returns
+no evidence. Invalid arguments fail before retrieval.
+
 ## Retry and rollback
 
 Start here after the README reaches r2 generation 2. If you already stopped
 the project, skip the first command.
 
 ```powershell
-python -B starter.py briarlab14 stop
-python -B starter.py briarlab14 start
-python -B starter.py briarlab14 status
-python -B starter.py briarlab14 ask "What does velvet hush mean?" --expect r2 --generation 2
+python -B starter.py briarlab141 stop
+python -B starter.py briarlab141 start
+python -B starter.py briarlab141 status
+python -B starter.py briarlab141 ask "What does velvet hush mean?" --expect r2 --generation 2
 ```
 
 Expect the same active r2 and the five-bell answer. Replay unchanged r2,
 then roll back by promoting the already verified r1 at the observed generation.
 
 ```powershell
-python -B starter.py briarlab14 replay r2 2
-python -B starter.py briarlab14 promote r1 --generation 2
-python -B starter.py briarlab14 status
-python -B starter.py briarlab14 ask "What does velvet hush mean?" --expect r1 --generation 3
-python -B starter.py briarlab14 source evidence:24ea35debd75db0f74eebde6591b845f52dee591a1e4acf9a31626426b7daee5 --expect r2 --generation 2
-python -B starter.py briarlab14 stop
+python -B starter.py briarlab141 replay r2 2
+python -B starter.py briarlab141 promote r1 --generation 2
+python -B starter.py briarlab141 status
+python -B starter.py briarlab141 ask "What does velvet hush mean?" --expect r1 --generation 3
+python -B starter.py briarlab141 source evidence:24ea35debd75db0f74eebde6591b845f52dee591a1e4acf9a31626426b7daee5 --expect r2 --generation 2
+python -B starter.py briarlab141 stop
 ```
 
 Expect unchanged r2 generation 2 after retry, then r1 generation 3 and
@@ -138,12 +169,12 @@ image versions. Rehearse restoration before relying on it.
 ## Diagnose a run
 
 ```powershell
-$project = 'briarlab14'
+$project = 'briarlab141'
 $services = Get-Content -Raw -LiteralPath "out/di14$project/services.json" | ConvertFrom-Json
 podman ps -a --filter "label=com.docker.compose.project=di14$project"
 podman logs --tail 30 $services.db
 podman exec $services.db pg_isready -U postgres
-python -B starter.py briarlab14 status
+python -B starter.py briarlab141 status
 ```
 
 Worker containers idle between `podman exec` calls. Use command exit
@@ -160,6 +191,34 @@ answer returns `abstained` and an unavailable source returns `null`.
 | Stale generation or mismatched artifacts | Check `status`, the selected release and stage hashes. Retry only the intended release. Leave the previous active generation intact on failure. |
 | No answer | Compare `search` with `ask` and inspect the exact grants and source spans. A ranked neighbor is insufficient evidence. |
 
+## Recover a failed init
+
+An existing snapshot, matching volume, project label or Compose-style
+container name blocks reuse. The launcher records a new attempt ID in
+`instance` before Compose starts. It writes `services.json` only for the
+complete running set, before waiting for PostgreSQL. After an ordinary
+failure it attempts to stop only running, known services whose full IDs,
+project labels and attempt labels match. The original error is preserved.
+A stopped container, snapshot or volume is retained. A killed launcher,
+failed cleanup or unreachable engine can leave running services.
+
+Inspect the retained attempt using the failed project's own key.
+
+```powershell
+$key = 'briarlab141'
+$project = "di14$key"
+$attempt = Get-Content -Raw -LiteralPath "out/$project/instance"
+if ($attempt -cnotmatch '^[0-9a-f]{32}$') { throw 'Check attempt record' }
+podman ps -a --no-trunc --filter "label=com.docker.compose.project=$project" --filter "label=io.di.init=$attempt"
+podman volume ls --filter "name=^${project}[-_]"
+```
+
+If no attempt file exists, check the original error and the project labels
+directly. Do not assume ownership. For a partial set, inspect each full ID
+and its labels and mounts before stopping any confirmed remaining service
+by ID. Retain the files and volumes for diagnosis. Resolve the cause and
+use a fresh key. Never apply the complete teardown below to a partial set.
+
 ## Retire a disposable project
 
 **Stopping preserves data. Removing the two volumes destroys the database.**
@@ -170,7 +229,7 @@ containers and project volumes. It leaves images, shared model files,
 the source pack and host snapshot in place.
 
 ```powershell
-$key = 'ownpack14'
+$key = 'ownpack141'
 $project = "di14$key"
 $ids = Get-Content -Raw -LiteralPath "out/$project/services.json" | ConvertFrom-Json
 $names = 'db','pipeline','loader','reader','limited','outsider'

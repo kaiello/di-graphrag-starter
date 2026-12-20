@@ -1,6 +1,6 @@
 # DI GraphRAG starter
 
-Run a local, terminal-based GraphRAG stack on your own **native-text PDFs
+Run the v1.4.1 local, terminal-based GraphRAG stack on your own **native-text PDFs
 and UTF-8 Markdown**. The pipeline verifies sources, extracts passages with
 Docling or a line reader, embeds them with E5 and loads a typed graph into
 PostgreSQL with pgvector. Ask for ranked passages or an exact answer with
@@ -55,11 +55,11 @@ all remaining commands from the checkout root.
 **Source build** — use an unused tag on this engine. This fetches and
 hash-checks the two pinned E5 assets, then builds the pipeline and query
 images. A cached rebuild can reuse layers. Record the IDs it actually returns.
-If you already have images tagged `source14`, choose a different suffix
-before building. Tags belong to the engine, across all checkouts.
+If the reviewed `1.4.1` tags exist, choose a fresh suffix such as `source141`
+instead. Tags apply across checkouts. Keep imported and release tags intact.
 
 ```powershell
-$env:DI_STARTER_TAG = 'source14'
+$env:DI_STARTER_TAG = '1.4.1'
 python -B starter.py build
 python -B starter.py images
 ```
@@ -71,20 +71,20 @@ on the same platform establish exact application-image replay.
 
 ### 3. Deploy Briar and verify the answer
 
-Use a fresh key. If `briarlab14` already exists, replace it throughout
+Use a fresh key. If `briarlab141` already exists, replace it throughout
 the example. The two application images supply several local worker
 processes. `init` creates a dedicated database and snapshots only
 [the Briar pack](examples/briar/manifest.json). `replay` runs ingest,
 embed, graph, load and promotion with an expected generation.
 
 ```powershell
-python -B starter.py briarlab14 init examples/briar
-python -B starter.py briarlab14 status
-python -B starter.py briarlab14 replay r1 0
-python -B starter.py briarlab14 ask "What does velvet hush mean?" --expect r1 --generation 1
-python -B starter.py briarlab14 ask "What does velvet hush mean?" --no-graph
-python -B starter.py briarlab14 replay r2 1
-python -B starter.py briarlab14 ask "What does velvet hush mean?" --expect r2 --generation 2
+python -B starter.py briarlab141 init examples/briar
+python -B starter.py briarlab141 status
+python -B starter.py briarlab141 replay r1 0
+python -B starter.py briarlab141 ask "What does velvet hush mean?" --expect r1 --generation 1
+python -B starter.py briarlab141 ask "What does velvet hush mean?" --no-graph
+python -B starter.py briarlab141 replay r2 1
+python -B starter.py briarlab141 ask "What does velvet hush mean?" --expect r2 --generation 2
 ```
 
 | Check | Expected observation |
@@ -102,32 +102,34 @@ release and generation. `source` checks the original bytes and re-extracts
 the cited line under the current grant. It returns a verified record.
 
 ```powershell
-python -B starter.py briarlab14 source evidence:ae57113c5fd0b2bcdf42d27c5c2bef8e17040967f66d385251bed391bac03d3b --expect r2 --generation 2
-python -B starter.py briarlab14 source evidence:24ea35debd75db0f74eebde6591b845f52dee591a1e4acf9a31626426b7daee5 --expect r2 --generation 2
-python -B starter.py briarlab14 search "How should I wrap the brass mask after rehearsal?"
-python -B starter.py briarlab14 ask "How should I wrap the brass mask after rehearsal?"
-python -B starter.py briarlab14 ask "Who rings the bells?"
+python -B starter.py briarlab141 source evidence:ae57113c5fd0b2bcdf42d27c5c2bef8e17040967f66d385251bed391bac03d3b --expect r2 --generation 2
+python -B starter.py briarlab141 source evidence:24ea35debd75db0f74eebde6591b845f52dee591a1e4acf9a31626426b7daee5 --expect r2 --generation 2
+python -B starter.py briarlab141 search "How should I wrap the brass mask after rehearsal?"
+python -B starter.py briarlab141 ask "How should I wrap the brass mask after rehearsal?"
+python -B starter.py briarlab141 ask "How do I wrap the brass mask for prop care?" --expect r2 --generation 2
+python -B starter.py briarlab141 ask "Who rings the bells?"
 ```
 
 Open the [original PDF](examples/briar/sources/briar-r2.pdf) independently.
 Verify `velvet hush: see curtain signal.` on page 1, line 2, then the five
 bells definition on page 3, line 2. Look for `SEE_ALSO` followed by `DEFINES`.
 The wrap question should return `Wrap the brass mask in linen after rehearsal.`
-from [prop-care.md](examples/briar/sources/prop-care.md#L3). The last
-question should abstain with empty evidence. Search results alone make
+from [prop-care.md](examples/briar/sources/prop-care.md#L3). The prop care question also
+requires the heading on line 1. Verify both rows. The last question
+should abstain with empty evidence. Search results alone make
 no factual claim.
 
 Continue to [retry and rollback](docs/operations.md#retry-and-rollback) or
 stop now. `start` resumes the same project and generation.
 
 ```powershell
-python -B starter.py briarlab14 stop
+python -B starter.py briarlab141 stop
 ```
 
 ## What counts as success
 
 [Local engineering evidence](docs/acceptance.md#engineering-rehearsal)
-and the [v1.4 receipt](specs/starter-receipt-v1.4.md) cover bounded
+and the [v1.4.1 receipt](specs/starter-receipt-v1.4.1.md) cover bounded
 synthetic cases. A delivery team's independent trial is still required.
 On the earlier [Mica holdout](specs/run-nlq-v1.3.md#measured-results),
 all 11 supported targets were retrieved and only 2 received exact answers.

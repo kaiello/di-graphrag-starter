@@ -2,7 +2,7 @@
 
 [Start here](../README.md) · [Deployment](operations.md) · [Sign-off](acceptance.md)
 
-Use this path when the team must run the exact v1.4 application images.
+Use this path when the team must run the exact v1.4.1 application images.
 DI or its approved distributor must have retained them. There is no public
 image download in this repository. If either pinned image is unavailable,
 use the [source build](../README.md#quickstart) and label the result as
@@ -11,16 +11,16 @@ claim of exact replay.
 
 ## Release identity
 
-Use the [final v1.4 receipt at the merged release](https://github.com/kaiello/di-graphrag-starter/blob/33e4148490333f4cb96034f055a1bef4e1d89628/specs/starter-receipt-v1.4.md)
-as the source of truth for image IDs. Use the launcher from this handoff
-revision for `models`, `images` and tag selection. Keep a record of both
-Git revisions. The host launcher is outside the 16-file application build
-context. Its current hash can differ from the historical receipt.
+Use the [pinned v1.4.1 receipt](https://github.com/kaiello/di-graphrag-starter/blob/29dbd18c0407bb7ac9f0bde2b4ac14cb68b3c6bb/specs/starter-receipt-v1.4.1.md)
+for image IDs and the [corresponding runtime](https://github.com/kaiello/di-graphrag-starter/tree/9510019318324f16cdbd39b4536b44eca3575284)
+for code provenance. Record the Git revision of the launcher actually used.
+The [historical v1.4 pair](https://github.com/kaiello/di-graphrag-starter/blob/33e4148490333f4cb96034f055a1bef4e1d89628/specs/starter-receipt-v1.4.md)
+predates the text validation and heading changes. Keep those images separate.
 
 | Role | Reviewed local tag | Archive reference on import |
 | --- | --- | --- |
-| Pipeline | `localhost/di-pipeline:1.4` | `localhost/di-pipeline:handoff14` |
-| Query | `localhost/di-query:1.4` | `localhost/di-query:handoff14` |
+| Pipeline | `localhost/di-pipeline:1.4.1` | `localhost/di-pipeline:handoff141` |
+| Query | `localhost/di-query:1.4.1` | `localhost/di-query:handoff141` |
 
 - **Image ID** identifies the image configuration and its uncompressed layer
   digests. Require the exact full ID for each role and `linux/amd64` on both ends.
@@ -41,14 +41,14 @@ packs, SQL data, work directories, volumes, credentials and answer keys.
 
 Use PowerShell 7.3+ from the checkout root. Define these values and
 functions separately in each session. The unused delivery tags avoid
-replacing the original `1.4` refs. Use a dedicated receiving engine where
+replacing the reviewed `1.4.1` refs. Use a dedicated receiving engine where
 possible. Only load trusted archives with the expected references.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
 $expected = @{
-    pipeline = 'c434c915028160b6b8830dad3f869541865061ab6753b95d37d28396b2110b97'
-    query = '0804393d5c55b187ac7bf7088cbe2057c46cd53de42dffb2d2024dc694fe011a'
+    pipeline = '948eb4c6a2fd9cfc46f3f5150528fce0fc89beab02883174665585402d43d29e'
+    query = 'd2bcb4a6a3ea618d0fa47a1bd4e92bfcf1f0c77680617858b397b59a486176a0'
 }
 function Confirm-StarterImages {
     $images = python -B starter.py images | ConvertFrom-Json
@@ -65,7 +65,7 @@ function Confirm-StarterImages {
 function Confirm-TransferNamesFree {
     $PSNativeCommandUseErrorActionPreference = $false
     foreach ($role in 'pipeline','query') {
-        podman image exists "localhost/di-${role}:handoff14"
+        podman image exists "localhost/di-${role}:handoff141"
         if ($LASTEXITCODE -ne 1) { throw 'Use a clean engine or inspect conflicting tags' }
     }
 }
@@ -80,13 +80,13 @@ archive hash in the approved release record. Deliver that record through
 an authenticated channel the receiver can independently verify.
 
 ```powershell
-$env:DI_STARTER_TAG = '1.4'
+$env:DI_STARTER_TAG = '1.4.1'
 Confirm-StarterImages | Format-List
 Confirm-TransferNamesFree
-New-Item -ItemType Directory -Path out/oci-v14 | Out-Null
+New-Item -ItemType Directory -Path out/oci-v141 | Out-Null
 foreach ($role in 'pipeline','query') {
-    $tag = "localhost/di-${role}:handoff14"
-    $file = "out/oci-v14/$role.tar"
+    $tag = "localhost/di-${role}:handoff141"
+    $file = "out/oci-v141/$role.tar"
     podman tag $expected[$role] $tag
     if ($LASTEXITCODE) { throw 'Tag failed' }
     podman save --format oci-archive --output $file $tag
@@ -103,7 +103,7 @@ record and keep archives out of Git.
 ## 3. Receiver only
 
 Prepare the [database image](../README.md#1-get-the-code-and-prepare-the-database-image)
-by its separate pinned digest. With the two files in `out/oci-v14/`, paste
+by its separate pinned digest. With the two files in `out/oci-v141/`, paste
 the two trusted SHA-256 values below. Both must pass before either load.
 If any check fails, stop and quarantine the transfer.
 
@@ -114,14 +114,14 @@ $archive = @{
     query = 'PASTE_TRUSTED_QUERY_TAR_SHA256'
 }
 foreach ($role in 'pipeline','query') {
-    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath "out/oci-v14/$role.tar").Hash
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath "out/oci-v141/$role.tar").Hash
     if ($hash -ne $archive[$role]) { throw "Archive mismatch for $role" }
 }
 foreach ($role in 'pipeline','query') {
-    podman load --input "out/oci-v14/$role.tar"
+    podman load --input "out/oci-v141/$role.tar"
     if ($LASTEXITCODE) { throw 'Import failed' }
 }
-$env:DI_STARTER_TAG = 'handoff14'
+$env:DI_STARTER_TAG = 'handoff141'
 Confirm-StarterImages | Format-List
 ```
 
@@ -134,7 +134,7 @@ python -B starter.py models
 python -B starter.py images
 ```
 
-Keep `$env:DI_STARTER_TAG = 'handoff14'` set, including after opening a
+Keep `$env:DI_STARTER_TAG = 'handoff141'` set, including after opening a
 fresh shell. **Do not run build on the imported tags.** Continue with
 [step 3](../README.md#3-deploy-briar-and-verify-the-answer) or the
 [team trial](acceptance.md). Compare the IDs returned by `init` and
@@ -146,18 +146,17 @@ independent team must also verify actual answers and reopened sources.
 Both images were saved as OCI archives and reloaded on one Linux amd64
 engine after releasing only the temporary transfer aliases. The original
 tags stayed assigned to the same IDs. The engine already held the layers.
-For example, the pipeline manifest digest changed from
-`sha256:14ccdf002ed0ee04b9c977522fd7c6b3e89da7f56174ac81785274803a1346f3`
-to `sha256:95340c280cabe0a75a5423cfefab781262c5c76fc3c4a0267f3e71fd52da4e75`
-immediately after load. Both platform and ID checks passed. A later cached
-source build restored the original local manifest digest. The table below
-identifies only the local rehearsal archives. Obtain new trusted values for
-each real export.
+Briar used the built images. Mica used the reloaded aliases. On this
+engine, inspection by tag reported the repacked digests. Inspection by
+image ID still reported the original digests for both runs. Record which
+lookup produced each digest. The [receipt comparison](acceptance.md#verify-the-reference-setup)
+checks IDs and platform and requires digest provenance. The [release record](../specs/starter-receipt-v1.4.1.md)
+lists both digest sets. The table below identifies only the rehearsal
+archives. Obtain trusted values for each new export.
 
 | Rehearsal file | Archive SHA-256 |
 | --- | --- |
-| `pipeline.tar` | `fe471cc71afcdfef7b332abe195a2a0c68c1b23fa2d6099bcc5494d3e8235d0c` |
-| `query.tar` | `6159095c25312a1aa115b8c73b2a6647ceee4116a2b47a77eb20cf475b7e841e` |
+| `pipeline.tar` | `5bdc466657b51a8cef96b0eee50f6c769bda99d0cea5a362f5f85b7e56e0a61a` |
+| `query.tar` | `5563a686e20c215040c219fd4cfe3d65e3d015d1d4f0b975630665c506c1c870` |
 
-See [rehearsal limits](acceptance.md#engineering-rehearsal). No packages were
-sent to a registry or another machine.
+No archive was published or sent to a second machine.

@@ -5,7 +5,8 @@
 A pack is a directory containing `manifest.json`, `mapping.json`,
 `grants.json` and a flat `sources/` directory. Start with a short synthetic
 example in your domain. The same images can process supported packs
-without Python or SQL edits. Keep team data and answer keys outside Git.
+without Python or SQL edits. Use UTF-8 without a BOM or NUL for Markdown and all
+three JSON files. Keep team data and answer keys outside Git.
 
 ## Build a new pack from scratch
 
@@ -15,7 +16,7 @@ unused project name. This example creates only fictional sailing-club text
 under the ignored `out/` directory.
 
 ```powershell
-$pack = 'out/own-pack'
+$pack = 'out/own-pack141'
 if (Test-Path -LiteralPath $pack) { throw 'Choose an unused pack directory' }
 New-Item -ItemType Directory -Path "$pack/sources" -Force | Out-Null
 $terms = "harbor wink: see mooring signal.`nmooring signal: two silver pennants above the pier.`n"
@@ -45,19 +46,19 @@ Stop on any nonzero exit. `init` snapshots the pack. The initial generation
 is 0 and the first successful promotion advances it to 1.
 
 ```powershell
-python -B starter.py ownpack14 init out/own-pack
-python -B starter.py ownpack14 replay r1 0
-$answer = python -B starter.py ownpack14 ask "What does harbor wink mean?" --expect r1 --generation 1 | ConvertFrom-Json
+python -B starter.py ownpack141 init out/own-pack141
+python -B starter.py ownpack141 replay r1 0
+$answer = python -B starter.py ownpack141 ask "What does harbor wink mean?" --expect r1 --generation 1 | ConvertFrom-Json
 $answer.answer
 $answer.path
 if ($answer.status -ne 'answered' -or $answer.evidence.Count -ne 2) { throw 'Missing support' }
 foreach ($row in $answer.evidence) {
-    python -B starter.py ownpack14 source $row.evidence_id --expect r1 --generation 1
+    python -B starter.py ownpack141 source $row.evidence_id --expect r1 --generation 1
 }
-python -B starter.py ownpack14 ask "What does harbor wink mean?" --no-graph
-python -B starter.py ownpack14 ask "How should I fold the canvas sail?"
-python -B starter.py ownpack14 ask "What is the harbor fee?"
-python -B starter.py ownpack14 stop
+python -B starter.py ownpack141 ask "What does harbor wink mean?" --no-graph
+python -B starter.py ownpack141 ask "How should I fold the canvas sail?"
+python -B starter.py ownpack141 ask "What is the harbor fee?"
+python -B starter.py ownpack141 stop
 ```
 
 | Probe | Expected result |
@@ -83,6 +84,8 @@ This one-release exercise checks the input format. Use the
    changes this hash. Use UTF-8 Markdown with `"format":"markdown"` and
    `"labels":[]`. Each nonblank line becomes a passage, including headings.
    Keep complete statements on one line. Markdown markup stays in the quote.
+   A leading `# Heading` can qualify a procedure on line 3 only when line 2
+   is empty. Both lines must be retrieved, authorized and verified.
 3. **Mapping.** Assign every document key exactly one rule. Use `prose` for
    ordinary text. Use `glossary` only when every colon-bearing line follows
    `term: definition.` or `alias: see term.`. Definition bodies can contain
@@ -119,7 +122,9 @@ The expected array is `[null,"B-1","B-2"]`. Verify the first page has no
 printed label and pages 2 and 3 each have exactly one standalone line
 `Page B-1` and `Page B-2` respectively. Labels use ASCII letters, digits
 and hyphens. A standalone line such as `Page One` counts as a label.
-Use `null` only for absent labels.
+Use `null` only for absent labels. A multiline Docling cell is checked line
+by line. Unsupported standalone forms such as `Page A/1` and `Page 1 of 2`
+are rejected. Retain ordinary prose such as `Page breaks are ignored.`
 Never infer a printed label from a page number. Every page needs usable
 native text in addition to any label. After ingest, inspect the page, line,
 quote and offsets in `out/di14<project>/work/<release>/ingest.json`.

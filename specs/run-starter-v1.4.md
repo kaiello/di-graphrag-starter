@@ -2,11 +2,11 @@
 
 **Reference run.** For a fresh handoff start at the [repository entry
 point](../README.md). Choose [source build](../README.md#quickstart)
-or [exact image transfer](../docs/images.md). The original commands
-below use default tag `1.4` when `DI_STARTER_TAG` is unset. Building
-can replace those tags. Use separate tags to preserve reviewed images.
-A rebuild checks source portability. Exact application replay requires
-both pinned image IDs and the same platform.
+or [exact image transfer](../docs/images.md). This checkout defaults to
+`1.4.1` when `DI_STARTER_TAG` is unset. Use a fresh tag to avoid replacing
+existing images. See the [current receipt](starter-receipt-v1.4.1.md) for
+the patch results. The [original v1.4 instructions](https://github.com/kaiello/di-graphrag-starter/blob/33e4148490333f4cb96034f055a1bef4e1d89628/specs/run-starter-v1.4.md)
+remain pinned to the earlier checkout.
 
 Run from the checkout root. Use 64-bit Python 3.12, a running Linux amd64
 Podman engine, Podman Compose and enough disk for the images and model.
@@ -36,36 +36,37 @@ references for the two app images.
 ## Run one team
 
 ```sh
-python -B starter.py theater init examples/briar
-python -B starter.py theater replay r1 0
-python -B starter.py theater ask "What does velvet hush mean?"
-python -B starter.py theater ask "What does velvet hush mean?" --no-graph
-python -B starter.py theater replay r2 1
-python -B starter.py theater search "How should I wrap the brass mask after rehearsal?"
-python -B starter.py theater ask "How should I wrap the brass mask after rehearsal?"
-python -B starter.py theater ask "Who rings the bells?"
-python -B starter.py theater ask "What does velvet hush mean?" --expect r2 --generation 2
+python -B starter.py theater141 init examples/briar
+python -B starter.py theater141 replay r1 0
+python -B starter.py theater141 ask "What does velvet hush mean?"
+python -B starter.py theater141 ask "What does velvet hush mean?" --no-graph
+python -B starter.py theater141 replay r2 1
+python -B starter.py theater141 search "How should I wrap the brass mask after rehearsal?"
+python -B starter.py theater141 ask "How should I wrap the brass mask after rehearsal?"
+python -B starter.py theater141 ask "Who rings the bells?"
+python -B starter.py theater141 ask "What does velvet hush mean?" --expect r2 --generation 2
 ```
 
 Choose an unused project key of 2–29 lowercase ASCII letters or digits,
 starting with a letter. `init` refuses existing state. It copies the three
-configuration files and declared sources into `out/di14theater/pack`.
-Each project owns its work directory, database and socket volumes. Use a
+configuration files and declared sources into `out/di14theater141/pack`.
+Each project also has its own model and peer configuration copies,
+work directory, database and socket volumes. Use a
 fresh project after changing the input package or migration. The project
 keeps the exact running container IDs. Rebuilding a tag does not upgrade
 it. To reopen the confirmed r2 definition, copy the returned evidence ID
 and pin both release and generation. For the frozen example run
 
 ```sh
-python -B starter.py theater source evidence:24ea35debd75db0f74eebde6591b845f52dee591a1e4acf9a31626426b7daee5 --expect r2 --generation 2
-python -B starter.py theater stop
-python -B starter.py theater start
-python -B starter.py theater status
+python -B starter.py theater141 source evidence:24ea35debd75db0f74eebde6591b845f52dee591a1e4acf9a31626426b7daee5 --expect r2 --generation 2
+python -B starter.py theater141 stop
+python -B starter.py theater141 start
+python -B starter.py theater141 status
 ```
 
 Stop preserves the containers, inputs, work and database. On that same
 project at r2 generation 2, repeat `replay r2 2` to check idempotency.
-Use `python -B starter.py theater promote r1 --generation 2` for rollback.
+Use `python -B starter.py theater141 promote r1 --generation 2` for rollback.
 The previous r1 generation 1 and r2 generation 2 links now fail. Use
 `status` for the current generation before any promotion.
 
@@ -76,11 +77,11 @@ expose the individual steps inside `replay r1 0`. Use them instead of the
 first replay to inspect intermediate results.
 
 ```sh
-python -B starter.py theater ingest r1
-python -B starter.py theater embed r1
-python -B starter.py theater graph r1
-python -B starter.py theater load r1 --generation 0
-python -B starter.py theater promote r1 --generation 0
+python -B starter.py theater141 ingest r1
+python -B starter.py theater141 embed r1
+python -B starter.py theater141 graph r1
+python -B starter.py theater141 load r1 --generation 0
+python -B starter.py theater141 promote r1 --generation 0
 ```
 
 - `ingest` verifies the whole inventory before parsing. It creates
@@ -133,9 +134,9 @@ for independent source comparisons. See [host setup](../README.md#local-smoke).
 After `build` use fresh project keys. These commands reproduce the patch run.
 
 ```sh
-python -B conform.py briarpatch examples/briar conformance/briar.json
-python -B conform.py micapatch examples/mica conformance/mica.json
-python -B compare_stores.py out/di14micapatch/receipt.json out/di14briarpatch/receipt.json
+python -B conform.py briarcheck141 examples/briar conformance/briar.json
+python -B conform.py micacheck141 examples/mica conformance/mica.json
+python -B compare_stores.py out/di14micacheck141/receipt.json out/di14briarcheck141/receipt.json
 ```
 
 The two gates can run independently. A gate sees only its own pack and

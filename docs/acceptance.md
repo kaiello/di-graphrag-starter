@@ -30,7 +30,7 @@ Use the same interpreter for the commands below. Activate the environment
 with `.\.venv\Scripts\Activate.ps1` if permitted, or substitute the full
 interpreter path for `python`. The legacy smoke must report two passes over
 three files and the digest in the [archived guide](../specs/legacy-commands.md#local-smoke).
-GitHub Actions runs host unit tests and that smoke only.
+GitHub Actions compiles tracked Python files, then runs host tests and that smoke.
 
 ## Verify the reference setup
 
@@ -42,19 +42,24 @@ than zero, interrupted run or missing receipt is an incomplete gate.
 
 ```powershell
 python -B starter.py images
-python -B conform.py briarteam14 examples/briar conformance/briar.json
-python -B conform.py micateam14 examples/mica conformance/mica.json
-python -B compare_stores.py out/di14micateam14/receipt.json out/di14briarteam14/receipt.json
+python -B conform.py briarcheck141 examples/briar conformance/briar.json
+python -B conform.py micacheck141 examples/mica conformance/mica.json
+python -B compare_stores.py out/di14micacheck141/receipt.json out/di14briarcheck141/receipt.json
 ```
 
 Expect `PASS` twice, each ending on r1 generation 3, then `"status": "ok"`.
 Across the two releases Briar has 17 evidence/model pairs and 25 edges.
 Mica has 19 pairs and 27 edges. Each pack runs independently. The last
 command compares only completed receipts for two **distinct** projects.
-It requires disjoint corpus identities, including filenames, and identical
-image metadata, including local digests. Use receipts from the same
-engine and image pair for this isolation test. Compare configuration IDs
-separately across OCI transfers where manifest digests may change.
+It checks disjoint original byte hashes and semantic identities, with the
+same embedding profile. Pack-local filenames may coincide. Each running
+image must match by full configuration ID, Linux OS and amd64 architecture.
+Valid manifest digests remain mandatory provenance in both receipts. A
+digest change during OCI repacking is allowed. Check the archives and
+approved IDs independently using [the transfer guide](images.md).
+Older v1.4 receipts lack the OS field. Use their original comparator on the
+[historical checkout](https://github.com/kaiello/di-graphrag-starter/tree/33e4148490333f4cb96034f055a1bef4e1d89628).
+Never add a guessed platform to an old record.
 
 ## Independent team trial
 
@@ -119,38 +124,11 @@ path can still yield abstention. Earlier Mica evaluation retrieved all
 
 ## Engineering rehearsal
 
-The launcher at [aa068ea](https://github.com/kaiello/di-graphrag-starter/commit/aa068eab67a0d6e918e494a73106ffaff805d994)
-was exercised from a fresh local Git clone on Windows. Its empty model
-directory was populated from the pinned public files. The engine already
-had Python layers, prebuilt dependencies and pgvector. The v1.4 image
-build context was unchanged. The source build reused layers and resolved
-to the same application IDs as the [reviewed pair](images.md).
+The [v1.4.1 engineering receipt](../specs/starter-receipt-v1.4.1.md)
+records the new image pair, local OCI replay, isolated conformance checks,
+CLI and test results. The [original handoff rehearsal](https://github.com/kaiello/di-graphrag-starter/blob/451940f2cb885098e8c05001ed5df03dc6dbca46/docs/acceptance.md#engineering-rehearsal)
+used the historical v1.4 application images and is retained separately.
 
-The Briar quickstart returned three bells on r1 page 2 and five on r2
-page 3. Both r2 supports reopened. Restart preserved generation 2.
-Unchanged replay kept the seal. Rollback restored r1 generation 3 and
-withheld the stale r2 source. The independent sailing example used
-only the generated Markdown files and its own grants. It returned the
-two-pennant definition and sail-care step. The graph-disabled alias and
-unsupported fee question abstained. Retirement was checked only on that
-new disposable project after stopping it.
-
-Both isolated conformance runs used the `handoff14` aliases and ended with
-both editions sealed and r1 active at generation 3. The receipt comparison
-returned `ok`. Both recorded the same 16-file build context with canonical
-SHA-256 `2d638311f21d84ce0291b0b4799df1d8087862241c90e48128fbb000bdfa7ef2`.
-
-| Project | Run ID | Evidence/model pairs | Typed edges | Grants |
-| --- | --- | ---: | ---: | ---: |
-| `briarteam14` | `751492bb-6dec-4aad-ad71-6ffd57c08d1c` | 17 | 25 | 21 |
-| `micateam14` | `6d577fe0-c89e-4990-9449-237bab0d8950` | 19 | 27 | 24 |
-
-The fresh Python environment reused cached wheels. All 69 host tests and
-the two-pass ingest smoke passed. The legacy ingest container passed its
-18 tests and produced the same manifest digest. The v1.3 database checks
-and terminal evaluation passed their regression expectations. The earlier
-held-out exact answer count remained 2 of 11.
-
-These checks were performed by the implementation operator. The OCI
-round trip reused the same engine. No independent team, second machine,
-empty engine cache, offline installation or AWS environment was tested.
+Both runs used one operator and an existing engine. A delivery team's
+uncoached trial, a native Linux host installation, a second engine, a cold
+or offline installation and an AWS deployment remain unverified.
