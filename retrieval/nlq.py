@@ -30,6 +30,11 @@ def words(text):
     return re.findall(r"[^\W_]+", text.casefold())
 
 
+def phrase(text):
+    """Spaces on both sides keep matches on whole, ordered token boundaries."""
+    return " " + " ".join(words(text)) + " "
+
+
 def concepts(tokens):
     return {FORMS.get(w, w) for w in tokens if w not in FILLER and w not in REFERENCE}
 
@@ -48,17 +53,22 @@ def select(question, rows, chains):
     for support in [[r] for r in rows] + chains:
         row = support[-1]
         quote = row["quote"]
+        quote_words = words(quote)
+        if not quote_words:
+            continue
         label, colon, rest = quote.partition(":")
         redirect = rest.strip().casefold().startswith("see ")
-        if redirect != asks_reference or (redirect and needed != concepts(words(label))):
+        if redirect != asks_reference:
             continue
-        if not quote.endswith(".") and not ("revision" in words(quote) and "edition" in needed):
+        if redirect and (needed != concepts(words(label)) or phrase(label) not in phrase(question)):
             continue
-        have = concepts(words(quote))
+        if not quote.endswith(".") and not ("revision" in quote_words and "edition" in needed):
+            continue
+        have = concepts(quote_words)
         if have & COLORS:
             have.add("color")
         if "how" in tokens and "many" not in tokens:
-            if colon or words(quote)[0] in {"a", "an", "the"}:
+            if colon or quote_words[0] in {"a", "an", "the"}:
                 continue
         if "many" in needed:
             if not have & {"one", "two", "three"}:
@@ -84,20 +94,37 @@ def select(question, rows, chains):
     return next(iter(matches.values())) if len(matches) == 1 else []
 
 
-def expand(c, pin, question):
-    """Seed from exact terms on permitted redirect claims, bounded before traversal."""
-    text = " " + " ".join(words(question)) + " "
-    seeds = c.execute("""
-        WITH visible AS MATERIALIZED (
-            SELECT lower(split_part(data->>'quote', ':', 1)) AS alias
+def visible_aliases(c, pin):
+    """Stream only permitted labels in the caller's pinned read transaction."""
+    with c.cursor(name="nlq_aliases") as cur:
+        cur.itersize = 64
+        cur.execute("""
+            SELECT DISTINCT split_part(data->>'quote', ':', 1) AS label
             FROM claim WHERE (scope,rel,generation)=(%s,%s,%s) AND kind='SEE_ALSO'
-        )
-        SELECT DISTINCT alias FROM visible
-        WHERE strpos(%s, ' ' || alias || ' ') > 0 ORDER BY alias LIMIT %s
-    """, (*pin, text, MAX_SEEDS + 1)).fetchall()
-    if len(seeds) > MAX_SEEDS:
-        return []
-    return [path for alias, in seeds if (path := search.graph(c, pin, alias))]
+            ORDER BY label
+        """, pin)
+        for label, in cur:
+            yield label
+
+
+def seed_aliases(c, pin, question):
+    # Use the same case folding and token boundaries on both sides. Never
+    # turn a matching token sequence into a new punctuation-free graph key.
+    text = phrase(question)
+    seeds = {}
+    for label in visible_aliases(c, pin):
+        key = phrase(label)
+        if not key.strip() or key not in text:
+            continue
+        if key in seeds or len(seeds) == MAX_SEEDS:
+            return []  # Ambiguous normalized spelling or too many exact seeds.
+        seeds[key] = label
+    return list(seeds.values())
+
+
+def expand(c, pin, question):
+    return [path for alias in seed_aliases(c, pin, question)
+            if (path := search.graph(c, pin, alias))]
 
 
 def confirm(c, pin, support):
@@ -118,7 +145,8 @@ def ask(c, question, *, expect=None, generation=None, graph=True, trace=None, pa
         if not pin or (generation is not None and generation != pin[2]):
             return withheld
         tokens = words(question)
-        keywords = sorted(set(tokens) - FILLER | concepts(tokens))[:32]
+        keywords = sorted((set(tokens) - FILLER) | concepts(tokens),
+                          key=lambda word: (-len(word), word))[:32]
         if not keywords:
             return withheld
         hits = search.ranked(c, pin, "fusion", question, K, keywords=keywords)
