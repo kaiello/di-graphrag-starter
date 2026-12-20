@@ -68,13 +68,29 @@ def check(browser, width, height):
         delayed_response(page, endpoint)
     page.get_by_role("button", name="field check", exact=True).click()
     expect(page.locator("blockquote")).to_contain_text("Field check")
-    page.route("**/v1/evidence", lambda r: r.fulfill(status=404, body="{}"))
+    for status, expected in ((404, "Citation unavailable"), (503, "Verification failed")):
+        page.route("**/v1/evidence", lambda r: r.fulfill(status=status, body="{}"), times=1)
+        with page.expect_response("**/v1/evidence") as failed:
+            page.get_by_role("button", name="sensor offset", exact=True).click()
+        assert failed.value.status == status
+        expect(page.locator("#detail")).to_contain_text(expected)
+        expect(page.locator("blockquote")).to_have_count(0)
+        expect(page.locator("#verified")).to_be_empty()
+        # Restore a real verified quote before injecting the next failure.
+        page.get_by_role("button", name="field check", exact=True).click()
+        expect(page.locator("blockquote")).to_contain_text("Field check")
+
+    def changed_line(route):
+        actual = route.fetch()
+        route.fulfill(response=actual, json={**actual.json(), "line": 99})
+
+    page.route("**/v1/evidence", changed_line, times=1)
     page.get_by_role("button", name="sensor offset", exact=True).click()
-    expect(page.locator("#detail")).to_contain_text("unavailable")
+    expect(page.locator("#detail")).to_contain_text("Citation unavailable")
     expect(page.locator("blockquote")).to_have_count(0)
     assert not errors, errors
     page.close()
-    print(f"PASS {width}x{height} real r2 graph and reopen, empty, delayed responses, simulated 404")
+    print(f"PASS {width}x{height} real r2 graph and reopen, empty, delayed responses, simulated 404/503 and locator change")
 
 
 if __name__ == "__main__":

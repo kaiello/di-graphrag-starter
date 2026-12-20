@@ -1,5 +1,6 @@
 """Run through demo.py check-app. No inference, publication or edits to the live DB."""
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stderr
+from io import StringIO
 from http.client import HTTPConnection
 import json
 import os
@@ -19,6 +20,8 @@ def post(port, body, status=200, path=web.SEARCH, **headers):
         res = conn.getresponse()
         if res.status != status or res.getheader("Cache-Control") != "no-store":
             raise AssertionError(f"Unexpected response to {path}: {res.status}, expected {status}")
+        if res.getheader("Referrer-Policy") != "no-referrer":
+            raise AssertionError("Missing referrer policy")
         return json.loads(res.read())
     finally:
         conn.close()
@@ -32,6 +35,15 @@ def citation(result, row):
 def check_published():
     port = web.PUBLIC_PORT
     check = unittest.TestCase()
+    conn = HTTPConnection("127.0.0.1", port, timeout=10)
+    try:
+        conn.request("GET", "/favicon.ico")
+        res = conn.getresponse()
+        check.assertEqual((res.status, res.read()), (204, b""))
+        check.assertEqual(res.getheader("Cache-Control"), "no-store")
+        check.assertEqual(res.getheader("Referrer-Policy"), "no-referrer")
+    finally:
+        conn.close()
     for invalid in ({}, {"text": ""}, {"text": "x", "principal": "reader"},
                     {"text": "x", "k": 42}, b"{", b'{"text":"a","text":"b"}'):
         post(port, invalid, 400)
@@ -87,6 +99,11 @@ class DatabaseChecks(unittest.TestCase):
             store.project(db)
             with self.assertRaisesRegex(ValueError, "Missing seal"):
                 store.index(db, reuse_only=True)
+            # Simulate an incomplete legacy seal without touching the live database.
+            with db.transaction(force_rollback=True):
+                db.execute("INSERT INTO seal VALUES ('r1',%s)", (store.E5,))
+                with self.assertRaisesRegex(ValueError, "Incomplete embeddings"):
+                    store.index(db, reuse_only=True)
             with db.transaction(), db.cursor() as cur:
                 cur.executemany("INSERT INTO embedding VALUES (%s,%s,%s::vector)", self.vectors)
                 cur.execute("INSERT INTO permit SELECT 'reader',rel,eid FROM item")
@@ -114,6 +131,19 @@ class DatabaseChecks(unittest.TestCase):
             print("PASS exact vector SQL and repeatable fusion with a stored query vector")
             self.check_reads(db)
 
+    def check_source(self, target, pin):
+        import ingest
+        shifted = dict(target, start=target["start"] + 1, quote=target["quote"][1:])
+        shifted["passage_id"] = ingest.identifier(
+            "passage", shifted["source_unit_id"], shifted["basis"],
+            shifted["text_sha256"], shifted["start"], shifted["end"])
+        shifted["evidence_id"] = ingest.identifier(
+            "evidence", shifted["passage_id"], shifted["start"], shifted["end"],
+            ingest.digest(shifted["quote"].encode()))
+        for bad in (shifted, dict(target, line=3), dict(target, printed_label="A-1")):
+            with self.assertRaises(ValueError):
+                search.verify(bad, pin)
+
     def check_reads(self, db):
         from retrieval import store
         query = {"text": "indicator drift", "route": "graph"}
@@ -121,6 +151,7 @@ class DatabaseChecks(unittest.TestCase):
             result = post(full, query)
             ref, target = result["evidence"]
             pin = citation(result, target)
+            self.check_source(target, (pin["scope"], pin["release"], pin["generation"]))
             self.assertEqual(post(full, pin, path=web.EVIDENCE), target)
             db.execute("INSERT INTO permit VALUES ('limited','r2',%s)", (ref["evidence_id"],))
             self.assertEqual(post(limited, citation(result, ref), path=web.EVIDENCE), ref)
@@ -133,8 +164,10 @@ class DatabaseChecks(unittest.TestCase):
                 post(port, {**pin, "role": "reader"}, 400, web.EVIDENCE)
             db.execute("DELETE FROM permit WHERE principal='limited'")
             post(limited, citation(result, ref), 404, web.EVIDENCE)
-            with patch.object(search, "verify", side_effect=ValueError("private detail")):
+            log = StringIO()
+            with redirect_stderr(log), patch.object(search, "verify", side_effect=ValueError("private detail")):
                 self.assertEqual(post(full, pin, 503, web.EVIDENCE), {"error": "verification_failed"})
+            self.assertEqual(log.getvalue().strip(), "ValueError")
             self.assertTrue(store.publish(db, "r1", 1))
             post(full, pin, 404, web.EVIDENCE)
             old = post(full, query)["evidence"][1]

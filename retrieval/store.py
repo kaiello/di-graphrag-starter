@@ -153,6 +153,9 @@ def index(c, *, reuse_only=False):
             if prior:
                 if prior != (E5,):
                     raise ValueError("Embedding lineage mismatch")
+                stored = c.execute("SELECT eid FROM embedding WHERE rel=%s", (rel,))
+                if {eid for eid, in stored} != {d["evidence_id"] for d in data}:
+                    raise ValueError("Incomplete embeddings for sealed release")
                 continue
             if reuse_only:
                 raise ValueError("Missing seal. Run setup to build the index.")

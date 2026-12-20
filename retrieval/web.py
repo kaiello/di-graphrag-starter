@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import sys
 
 from . import search
 
@@ -65,8 +66,10 @@ class Handler(BaseHTTPRequestHandler):
         if mime == "application/json":
             body = json.dumps(body).encode()
         self.send_response(status)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
+        if status != 204:
+            self.send_header("Content-Type", mime + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
@@ -85,6 +88,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.local():
             return
+        if self.path == "/favicon.ico":
+            return self.send(204, b"", None)
         if self.path not in FILES:
             return self.send(404, {"error": "unavailable"})
         name, mime = FILES[self.path]
@@ -113,7 +118,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, {"error": "invalid_request"})
         try:
             result = lookup(self.server.role, self.path, obj)
-        except Exception:
+        except Exception as exc:
+            print(type(exc).__name__, file=sys.stderr, flush=True)
             return self.send(503, {"error": "verification_failed"})
         if result is None:
             return self.send(404, {"error": "unavailable"})

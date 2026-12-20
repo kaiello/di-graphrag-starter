@@ -17,7 +17,9 @@ def verify(row, pin):
     scope, rel, _ = pin
     name = row["file"]
     inventory = ingest.verified_manifest(ingest.ROOT)
-    ingest.verified_file(ingest.ROOT, name, inventory)
+    raw = ingest.verified_file(ingest.ROOT, name, inventory)
+    if scope != ingest.identifier("scope", inventory["scope"]):
+        raise ValueError("Unexpected source scope")
     entry = inventory["files"][name]
     digest = entry["sha256"]
     from .store import PIN
@@ -25,25 +27,24 @@ def verify(row, pin):
     revision = ingest.identifier("revision", doc, digest)
     page = row["physical_page"]
     if entry.get("pages"):
-        if type(page) is not int or page < 1 or entry["edition"] != rel:
+        if (type(page) is not int or not 1 <= page <= len(entry["pages"])
+                or entry["edition"] != rel):
             raise ValueError("Unexpected physical page")
-        unit = entry["pages"][page - 1]
-        if any(row[key] != unit[key] for key in ("printed_label", "text_sha256")):
-            raise ValueError("Wrong source unit")
+        # Rebuild the complete authored line from authorized, digest-checked
+        # bytes. A self-consistent ID alone cannot prove a correct span.
+        number, label, text = ingest.pdf_units(raw, entry["pages"])[page - 1]
         suffix = f"#page={page}"
     else:
-        if page is not None or row["printed_label"] is not None or row["text_sha256"] != digest:
-            raise ValueError("Unexpected Markdown locator")
+        number, label, text = None, None, ingest.normalize(raw.decode("utf-8"))
         suffix = f"#L{row['line']}"
-    uid = ingest.identifier("unit", revision, "pdf-page" if page else "markdown", page)
-    start, end = row["start"], row["end"]
-    pid = ingest.identifier("passage", uid, ingest.BASIS, row["text_sha256"], start, end)
-    eid = ingest.identifier("evidence", pid, start, end, ingest.digest(row["quote"].encode()))
-    expected = {"scope": scope, "release": rel, "raw_sha256": digest, "manifest": PIN,
+    unit = ingest.source_unit(revision, number, label, text)
+    span, = [s for s in unit["passages"] if s["evidence_id"] == row["evidence_id"]]
+    expected = {**span, "scope": scope, "release": rel, "raw_sha256": digest, "manifest": PIN,
                 "revision_id": revision, "document_id": doc, "basis": ingest.BASIS,
-                "source_unit_id": uid, "passage_id": pid, "evidence_id": eid,
+                "source_unit_id": unit["source_unit_id"], "text_sha256": unit["text_sha256"],
+                "physical_page": number, "printed_label": label,
                 "source": f"fixtures/input/{name}{suffix}"}
-    if any(row[k] != v for k, v in expected.items()):
+    if any(type(row[k]) is not type(v) or row[k] != v for k, v in expected.items()):
         raise ValueError("Evidence lineage mismatch")
     return row
 

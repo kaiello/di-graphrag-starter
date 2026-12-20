@@ -18,12 +18,16 @@ async function post(path, data) {
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify(data)
   });
-  if (!response.ok) throw new Error("Unavailable");
+  if (!response.ok) {
+    const error = new Error("Request failed");
+    error.status = response.status;
+    throw error;
+  }
   return response.json();
 }
 
 function locationText(row) {
-  return row.physical_page ? "Page " + row.physical_page : "Line " + row.line;
+  return row.physical_page != null ? "Page " + row.physical_page : "Line " + row.line;
 }
 
 function clearCitation(message) {
@@ -59,12 +63,16 @@ async function inspect(result, row, button, moveFocus) {
       evidence_id: row.evidence_id
     });
     if (sequence !== request) return;
-    for (const field of ["evidence_id", "revision_id", "scope", "release", "source", "quote"]) {
+    for (const field of ["evidence_id", "revision_id", "scope", "release", "source", "quote",
+                         "physical_page", "printed_label", "line", "start", "end"]) {
       if (checked[field] !== row[field]) throw new Error("Citation changed");
     }
     showCitation(checked);
-  } catch {
-    if (sequence === request) clearCitation("Citation unavailable. Search again to refresh the edition.");
+  } catch (error) {
+    if (sequence !== request) return;
+    clearCitation(error.status === 503
+      ? "Verification failed. Check the local service logs."
+      : "Citation unavailable. Search again to refresh the edition.");
   }
 }
 
@@ -88,7 +96,7 @@ async function search() {
       "  ·  " + result.release.toUpperCase();
     rows.forEach((row, i) => {
       const button = node("button", "", "passage");
-      const label = result.path.length ? ["See also", "Definition"][i] : row.file;
+      const label = result.path.length ? (["See also", "Definition"][i] || row.file) : row.file;
       button.append(node("span", label + "  /  " + locationText(row), "overline"),
                     node("span", row.quote, "quote"), node("span", "›", "arrow"));
       button.addEventListener("click", () => inspect(result, row, button, true));
@@ -123,7 +131,7 @@ input.addEventListener("input", () => {
 for (const button of document.querySelectorAll("nav button")) {
   button.addEventListener("click", () => {
     method.value = button.dataset.route || "lexical";
-    input.value = button.firstChild.textContent.trim();
+    input.value = button.dataset.query;
     input.setCustomValidity("");
     search();
   });
