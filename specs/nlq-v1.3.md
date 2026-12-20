@@ -1,0 +1,53 @@
+# Grounded terminal questions v1.3
+
+## User contract
+
+From the checkout run `python -B demo.py nlq "What does indicator drift mean?"`.
+Accept free-form English text (1–512 characters), optional `--expect r1|r2`,
+optional positive `--generation N` and `--no-graph`. The last switch disables
+typed expansion for an otherwise identical retrieval baseline. Run the command
+as the existing query worker login. Do not expose principal or SQL options.
+
+A supported answer is one verbatim source line, its exact evidence ID and
+all verified supporting rows including their edition, original revision, file,
+page or Markdown line, span, quote and digest. Report the active scope, release,
+generation and typed path. No completion or inferred paraphrase. No answer
+for insufficient or conflicting support, partial graph access, failed pin,
+revocation or changed source. Abstention has no citation or release details.
+Invalid inputs and operational errors fail separately with a nonzero exit.
+
+## Slices and executable acceptance
+
+1. Red tests in `test_nlq.py` for extractive selection, ambiguity, missing
+   evidence, invalid input, wrong edition, stale generation and altered reopen.
+   Prove that a lexical or semantic neighbor alone cannot authorize a claim.
+2. Query only the existing eligible and claim views. Pin one repeatable read.
+   Fuse a bounded PostgreSQL lexical token search and the full-question E5
+   exact vector ranking with reciprocal ranks. Seed typed traversal from
+   authorized exact mentions. Follow at most four alias seeds over two edges
+   each, requiring independent support for SEE_ALSO and DEFINES. The graph
+   must supply the link between an alias and a definition. Derive answer
+   candidates from real rows, never a table of questions or canned answers.
+3. Use conservative content matching, a small English normalization vocabulary,
+   and source structure. Prefer abstention to guessing. A fresh reader snapshot
+   must reauthorize the whole support set at the same scoped release generation.
+   Reopen each row using the source verifier from PR #2 and require equality.
+4. Run `python -B demo.py eval-nlq` on a disposable database with real Docling,
+   PostgreSQL, pgvector, local CPU E5 and actual reader logins. Compare graph
+   and no-graph for independently keyed positives and negatives. Score candidate
+   recall separately from exact answers, false answers, abstention and locator
+   correctness. Include paraphrases, both releases, graph-dependent success,
+   a procedure absent from r1, partial and denied readers, wrong pins and
+   revocation. Freeze the implementation before reading independent held-out
+   questions and report first-run misses without tuning to the holdout.
+5. Run host tests, ingest smoke, rebuilt containers, the original PostgreSQL
+   acceptance and the terminal entry point. Record results, commands and limits
+   before opening a separate draft. Keep the existing UI unchanged.
+
+## Limits
+
+Use only the frozen fictional manual and workshop note. No hosted inference,
+new model, general-purpose entailment claim, UI work or deployment. This card
+measures a small extractive slice. Neither a successful quote nor application
+abstention establishes compliance by a language model. The historical generation
+failure remains in the [runbook](run-v1.md#test-record-for-implementation-a5c6786).
