@@ -31,16 +31,26 @@ def check(path, expected):
     pack.require(canonical(actual) == canonical(expected), path.stem + " mismatch")
 
 
+def stage_folder(work, rel, *, create):
+    # Inspect the lexical path before descending. Resolving it first would
+    # hide links and could create a missing subtree outside the work area.
+    folder = (work / rel).absolute()
+    pack.require(".." not in folder.parts, "stage traversal")
+    for part in (*reversed(folder.parents), folder):
+        pack.require(not part.is_symlink() and not part.is_junction(), "linked stage")
+        if create and not part.exists():
+            part.mkdir(exist_ok=True)
+        pack.require(part.is_dir(), "missing stage directory")
+    return folder
+
+
 def execute(action, rel, generation, root=pack.TEAM, work=WORK):
     if action == "status":
         from .load import status
         return status()
     cfg = pack.config(root)
     pack.require(pack.key(rel) in cfg["releases"], "unknown release")
-    folder = work / rel
-    pack.require(not folder.is_symlink() and not folder.is_junction(), "linked stage")
-    if action == "ingest":
-        folder.mkdir(exist_ok=True)
+    folder = stage_folder(work, rel, create=action == "ingest")
     projection = pack.project(cfg, rel, root)
     source = envelope("ingest", projection, None)
     stages = {"ingest": source}
