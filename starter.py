@@ -10,7 +10,7 @@ import time
 
 from di_text import canonical
 from portable.pack import config, read, require
-from retrieval.assets import asset
+from retrieval.assets import FILES, asset
 
 BASE = Path(__file__).resolve().parent
 CONTEXT = """Containerfile.starter requirements.txt di_text.py
@@ -27,9 +27,22 @@ def pod(*args, capture=True, env=None):
     return run.stdout.strip() if capture else None
 
 
-def build():
+def models(*, download=False):
+    """Verify only the two public E5 files, including on cache hits."""
     for name in MODELS:
-        asset(name, BASE / ".models", download=True)
+        asset(name, BASE / ".models", download=download)
+    return {name: FILES[name][1] for name in MODELS}
+
+
+def image_name(target):
+    # Source builds and privately loaded images may share an engine.
+    tag = os.environ.get("DI_STARTER_TAG", "1.4")
+    require(re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", tag), "invalid DI_STARTER_TAG")
+    return f"localhost/di-{target}:{tag}"
+
+
+def build():
+    models(download=True)
     (BASE / "out").mkdir(exist_ok=True)
     with TemporaryDirectory(dir=BASE / "out") as root:
         # Podman sees this directory only. No broad repo context, ignore-list
@@ -42,16 +55,29 @@ def build():
                        if p.is_file()) == sorted(CONTEXT), "unexpected build input")
         for target in ("pipeline", "query"):
             pod("build", "--layers", "--target", target, "-f", str(Path(root) / CONTEXT[0]),
-                "-t", f"localhost/di-{target}:1.4", root, capture=False)
+                "-t", image_name(target), root, capture=False)
     return image_set()
 
 
-def image_set():
-    images = {}
+def images():
+    """Report the local tags, image IDs and local manifest digests separately."""
+    result = {}
     for target in ("pipeline", "query"):
-        info = json.loads(pod("image", "inspect", f"localhost/di-{target}:1.4"))[0]
-        images[target] = info["Id"].removeprefix("sha256:")
-    return images
+        tag = image_name(target)
+        info, = json.loads(pod("image", "inspect", tag))
+        image_id = info["Id"].removeprefix("sha256:")
+        require(tag in info["RepoTags"] and re.fullmatch("[0-9a-f]{64}", image_id),
+                "unexpected local image")
+        platform = info["Os"] + "/" + info["Architecture"]
+        require(platform == "linux/amd64", "expected linux/amd64 images")
+        result[target] = {"tag": tag, "id": image_id, "platform": platform,
+                          "digest": info["Digest"]}
+    require(result["pipeline"]["id"] != result["query"]["id"], "expected two images")
+    return result
+
+
+def image_set():
+    return {target: info["id"] for target, info in images().items()}
 
 
 def project(name):
@@ -67,6 +93,8 @@ def initialize(name, folder):
     require(not pod("volume", "ls", "-q", "--filter", "name=^" + root.name + "_")
             and not pod("ps", "-aq", "--filter", "name=^" + root.name + "_"),
             "project already exists")
+    models()
+    ids = image_set()
     root.mkdir(parents=True, exist_ok=False)
     (root / "work").mkdir()
     pack = root / "pack"
@@ -75,7 +103,6 @@ def initialize(name, folder):
     for path in ["manifest.json", "mapping.json", "grants.json",
                  *("sources/" + k for k in cfg["files"])]:
         (pack / path).write_bytes(read(source / path))
-    ids = image_set()
     env = dict(os.environ, DI_ROOT="./out/" + root.name, DI_PIPELINE=ids["pipeline"],
                DI_QUERY=ids["query"])
     pod("compose", "-p", root.name, "-f", "compose.starter.yaml", "up", "-d",
@@ -133,6 +160,10 @@ def worker(name, args, *, reader="reader", code=0, services=None):
 
 def main(args):
     match args:
+        case ["models"]:
+            return models(download=True)
+        case ["images"]:
+            return images()
         case ["build"]:
             return build()
         case [name, "init", folder]:
@@ -147,7 +178,7 @@ def main(args):
         case [name, action, *rest]:
             return worker(name, [action, *rest])
         case _:
-            raise SystemExit("Use build or PROJECT {init PACK,replay RELEASE GENERATION,ask QUESTION,...}")
+            raise SystemExit("Use models, images, build or PROJECT {init PACK,replay RELEASE GENERATION,ask QUESTION,...}")
 
 
 if __name__ == "__main__":
