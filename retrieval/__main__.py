@@ -19,7 +19,7 @@ def main():
     source.add_argument("edition")
     source.add_argument("evidence_id")
     if os.environ["PGUSER"] == "postgres":
-        for command in ("ingest", "project", "index", "initialize"):
+        for command in ("ingest", "project", "index", "reuse", "initialize"):
             commands.add_parser(command)
         pub = commands.add_parser("publish")
         pub.add_argument("edition", choices=store.EDITIONS)
@@ -34,8 +34,8 @@ def main():
             case "project":
                 store.project(c)
                 result = {"candidates": list(store.EDITIONS)}
-            case "index":
-                store.index(c)
+            case "index" | "reuse":
+                store.index(c, reuse_only=args.cmd == "reuse")
                 result = {"sealed": c.execute("SELECT rel,model FROM seal ORDER BY rel").fetchall()}
             case "initialize" | "publish":
                 if args.cmd == "initialize":

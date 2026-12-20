@@ -1,9 +1,7 @@
 """Reader interface. Every data access is through a grant-filtered database view."""
 from contextlib import contextmanager
-import json
 
 import ingest
-from . import store
 
 
 @contextmanager
@@ -14,22 +12,15 @@ def request(c, expect):
         yield pin if pin and expect in (None, pin[1]) else None
 
 
-def inventory():
-    raw = (ingest.ROOT / "manifest.json").read_bytes()
-    if ingest.digest(raw) != ingest.MANIFEST_SHA256:
-        raise ValueError("Fixture inventory changed")
-    return json.loads(raw)["files"]
-
-
 def verify(row, pin):
     """Re-open only the authorized asset and bind the link to its checked bytes."""
     scope, rel, _ = pin
     name = row["file"]
-    entry = inventory()[name]
-    path = ingest.ROOT / "input" / name
-    if path.is_symlink() or path.parent.is_symlink() or path.parent.is_junction():
-        raise ValueError("Linked asset")
-    digest = ingest.digest(path.read_bytes())
+    inventory = ingest.verified_manifest(ingest.ROOT)
+    ingest.verified_file(ingest.ROOT, name, inventory)
+    entry = inventory["files"][name]
+    digest = entry["sha256"]
+    from .store import PIN
     doc = ingest.identifier("document", scope, entry["document"])
     revision = ingest.identifier("revision", doc, digest)
     page = row["physical_page"]
@@ -48,18 +39,19 @@ def verify(row, pin):
     start, end = row["start"], row["end"]
     pid = ingest.identifier("passage", uid, ingest.BASIS, row["text_sha256"], start, end)
     eid = ingest.identifier("evidence", pid, start, end, ingest.digest(row["quote"].encode()))
-    expected = {"scope": scope, "release": rel, "raw_sha256": digest, "manifest": store.PIN,
+    expected = {"scope": scope, "release": rel, "raw_sha256": digest, "manifest": PIN,
                 "revision_id": revision, "document_id": doc, "basis": ingest.BASIS,
                 "source_unit_id": uid, "passage_id": pid, "evidence_id": eid,
                 "source": f"fixtures/input/{name}{suffix}"}
-    if digest != entry["sha256"] or any(row[k] != v for k, v in expected.items()):
+    if any(row[k] != v for k, v in expected.items()):
         raise ValueError("Evidence lineage mismatch")
     return row
 
 
 def graph(c, pin, text):
     scope, rel, _ = pin
-    digest = inventory()[f"mica-{rel}.pdf"]["sha256"]
+    from . import store
+    digest = ingest.verified_manifest(ingest.ROOT)["files"][f"mica-{rel}.pdf"]["sha256"]
     revision = ingest.identifier("revision", ingest.identifier("document", scope, "mica-vane"),
                                  digest)
     alias = store.term(revision, " ".join(text.casefold().split()))
@@ -100,13 +92,19 @@ VECTOR = VISIBLE + """
 """
 
 
+def query_vector(text):
+    from .encoder import encode
+    return encode(text, query=True)
+
+
 def ranked(c, pin, route, text, k):
+    # A shared candidate below K in both lanes can still win after fusion.
+    pool = min(4 * k, 80) if route == "fusion" else k
     lanes = {}
     if route in ("lexical", "fusion"):
-        lanes["lexical"] = c.execute(LEXICAL, (*pin, text, k)).fetchall()
+        lanes["lexical"] = c.execute(LEXICAL, (*pin, text, pool)).fetchall()
     if route in ("vector", "fusion"):
-        from .encoder import encode
-        lanes["vector"] = c.execute(VECTOR, (*pin, encode(text, query=True), k)).fetchall()
+        lanes["vector"] = c.execute(VECTOR, (*pin, query_vector(text), pool)).fetchall()
     results = {}
     for lane, hits in lanes.items():
         for rank, (item, score) in enumerate(hits, 1):
@@ -117,13 +115,18 @@ def ranked(c, pin, route, text, k):
 
 
 def retrieve(c, pin, route, text, k):
-    if not pin or not text.strip():
-        return {"release": None, "evidence": []}
-    if not 1 <= k <= 20 or len(text) > 512:
+    if route not in ("lexical", "vector", "fusion", "graph"):
+        raise ValueError("Unknown route")
+    if type(k) is not int or not 1 <= k <= 20 or len(text) > 512:
         raise ValueError("Use 1..20 hits and at most 512 characters")
-    hits = graph(c, pin, text) if route == "graph" else ranked(c, pin, route, text, k)
+    hits = []
+    if pin and text.strip():
+        hits = graph(c, pin, text) if route == "graph" else ranked(c, pin, route, text, k)
+    if not hits:
+        return {"release": None, "generation": None, "scope": None, "route": route,
+                "path": [], "evidence": []}
     return {"release": pin[1], "generation": pin[2], "scope": pin[0], "route": route,
-            "path": ["SEE_ALSO", "DEFINES"] if route == "graph" and hits else [],
+            "path": ["SEE_ALSO", "DEFINES"] if route == "graph" else [],
             "evidence": [verify(row, pin) for row in hits]}
 
 
@@ -132,9 +135,9 @@ def read(c, route, text, k=5, expect=None):
         return retrieve(c, pin, route, text, k)
 
 
-def source(c, expect, eid):
+def source(c, expect, eid, *, scope=None, generation=None):
     with request(c, expect) as pin:
-        if not pin or not expect:
+        if not pin or not expect or scope not in (None, pin[0]) or generation not in (None, pin[2]):
             return None
         row = c.execute("""SELECT data FROM eligible
                            WHERE (scope,rel,generation,eid)=(%s,%s,%s,%s)""",

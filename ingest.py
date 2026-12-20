@@ -38,8 +38,7 @@ def normalize(text):
     return unicodedata.normalize("NFC", text.replace("\r\n", "\n").replace("\r", "\n"))
 
 
-def verified_inputs(root):
-    """Verify the entire inventory before handing any bytes to either parser."""
+def verified_manifest(root):
     manifest = root / "manifest.json"
     inputs = root / "input"
     if any(p.is_symlink() or p.is_junction() for p in (root, manifest, inputs)):
@@ -47,18 +46,29 @@ def verified_inputs(root):
     raw = manifest.read_bytes()
     if digest(raw) != MANIFEST_SHA256:
         raise Rejected("unrecognized fixture manifest")
-    inventory = json.loads(raw)
-    paths = {p.name: p for p in inputs.iterdir()}
-    if len(paths) != inventory["file_count"] or paths.keys() != inventory["files"].keys():
+    return json.loads(raw)
+
+
+def verified_file(root, name, inventory):
+    """Only a filename from the pinned manifest may be opened."""
+    if name not in inventory["files"]:
+        raise Rejected("unknown fixture")
+    path = root / "input" / name
+    if path.is_symlink() or path.is_junction() or not path.is_file():
+        raise Rejected(f"expected regular file: {name}")
+    data = path.read_bytes()
+    if digest(data) != inventory["files"][name]["sha256"]:
+        raise Rejected(f"fixture digest mismatch: {name}")
+    return data
+
+
+def verified_inputs(root):
+    """Verify the entire inventory before handing any bytes to either parser."""
+    inventory = verified_manifest(root)
+    names = {p.name for p in (root / "input").iterdir()}
+    if len(names) != inventory["file_count"] or names != inventory["files"].keys():
         raise Rejected("fixture inventory mismatch")
-    data = {}
-    for name, path in sorted(paths.items()):
-        if path.is_symlink() or not path.is_file():
-            raise Rejected(f"expected regular file: {name}")
-        data[name] = path.read_bytes()
-        if digest(data[name]) != inventory["files"][name]["sha256"]:
-            raise Rejected(f"fixture digest mismatch: {name}")
-    return inventory, data
+    return inventory, {name: verified_file(root, name, inventory) for name in sorted(names)}
 
 
 def check_ordinals(ordinals, count):

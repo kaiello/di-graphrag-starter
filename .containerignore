@@ -13,3 +13,9 @@ fixtures/*
 !retrieval/*.py
 !retrieval/*.sql
 !retrieval/requirements.txt
+!app_acceptance.py
+!web/
+web/*
+!web/index.html
+!web/style.css
+!web/app.js

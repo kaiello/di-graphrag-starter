@@ -36,6 +36,21 @@ services:
       <<: *pg
       PGUSER: reader
     entrypoint: ["python", "-m", "retrieval"]
+  web:
+    image: localhost/di-retrieval:v1
+    environment:
+      <<: *pg
+      PGUSER: reader
+    command: ["python", "-m", "retrieval.web"]
+    volumes:
+      - pg_socket:/var/run/postgresql:ro
+      - ./fixtures/input:/app/fixtures/input:ro
+    ports:
+      - "127.0.0.1:8765:8080"
+    networks: [web_bridge]
+networks:
+  # Podman on Windows needs a return route for forwarded loopback requests.
+  web_bridge: {}
 volumes:
   pg_data:
   pg_socket:

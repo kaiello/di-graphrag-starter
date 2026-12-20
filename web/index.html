@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mica · Manual search</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <svg viewBox="0 0 40 40" width="36" height="36" fill="none" aria-hidden="true">
+        <rect width="40" height="40" rx="10" fill="#164c40"/>
+        <path d="M8 11q6-1 12 3 6-4 12-3v16q-6-1-12 3-6-4-12-3zM20 14v16" stroke="#f5f7ec" stroke-width="2"/>
+        <path d="M24 10v11l2-2 2 2V10" fill="#f4b45c"/>
+      </svg>
+      <strong>Mica</strong><span class="divider"></span>Manual explorer
+      <span class="local"><i></i>Local demo</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="intro">
+      <div class="overline">Synthetic collection &nbsp; / &nbsp; Mica vane</div>
+      <h1>Search the field manual</h1>
+      <svg class="dial" viewBox="0 0 242 112" fill="none" stroke="currentColor" aria-hidden="true">
+        <path d="M0 99H242M121 0V109M30 99a91 91 0 0 1 182 0M48 99a73 73 0 0 1 146 0M68 99a53 53 0 0 1 106 0"/>
+        <path d="M39 99a82 82 0 0 1 164 0" stroke-dasharray="1 5.44" stroke-width="8"/>
+        <path d="M121 99 190 29M57 35l26 26M20 99h16M206 99h16"/>
+        <path d="m116 94 58-48-48 58z" stroke="#286656" fill="#286656"/>
+        <circle cx="121" cy="99" r="10" fill="#faf9f4" stroke="#286656" stroke-width="2"/>
+        <circle cx="121" cy="99" r="4" fill="#d67d33" stroke="none"/>
+      </svg>
+    </section>
+    <form id="search">
+      <label class="visually-hidden" for="text">Search text</label>
+      <div class="query">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+        </svg>
+        <input id="text" type="search" value="sensor offset" placeholder="Enter a term" maxlength="512" required>
+      </div>
+      <label class="visually-hidden" for="route">Search method</label>
+      <select id="route">
+        <option value="lexical">Keyword</option>
+        <option value="graph">Follow reference</option>
+      </select>
+      <button class="primary" type="submit">Search <span aria-hidden="true">→</span></button>
+    </form>
+    <nav aria-label="Example searches">
+      Try
+      <button>sensor offset</button>
+      <button data-route="graph">indicator drift <span aria-hidden="true">↗</span></button>
+      <button>field check</button>
+    </nav>
+    <div class="columns">
+      <section aria-labelledby="hits">
+        <div class="section-title"><h2 id="hits">Passages</h2><span id="count" role="status"></span></div>
+        <div id="results"></div>
+      </section>
+      <section id="citation" tabindex="-1" aria-labelledby="inspect">
+        <div class="section-title"><h2 id="inspect">Citation</h2><span id="verified" role="status"></span></div>
+        <div id="detail"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap">Synthetic documents only <span>·</span> Original files stay in the local checkout.</footer>
+</body>
+</html>
