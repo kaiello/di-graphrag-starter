@@ -1,0 +1,136 @@
+"""Bounded English retrieval and verbatim line selection. No text generation."""
+import re
+
+from . import search
+
+K = 5
+MAX_SEEDS = 4
+# Normalization is independent of the fixture answers. Unknown content words
+# must still be supported, even if the nearest vector happens to be close.
+FILLER = set("""a an the is are was were be been do does did what which how when can could
+would should i we you it me my your this that there please tell give show find explain
+define definition meaning mean means term called about of to at by in on from for with
+perform carry out use supposed kind type according says say""".split())
+REFERENCE = {"see", "reference", "refer", "refers", "redirect", "redirects", "lookup",
+             "consult", "point", "points"}
+FORMS = {word: group[0] for group in (
+    ("turn", "rotate", "twist", "turning", "rotating"),
+    ("dot", "spot"), ("appear", "appears", "visible"),
+    ("rest", "rests", "resting", "stationary"), ("zero", "0"),
+    ("reading", "readout", "value"), ("shown", "shows", "displayed"),
+    ("manual", "manuals", "guide", "guides"), ("edition", "revision"),
+    ("describe", "describes", "describing"), ("move", "moves", "moved", "shift", "shifted"),
+    ("fictional", "imaginary"), ("two", "2"), ("check", "test"),
+    ("color", "colour"), ("second", "2nd"),
+) for word in group}
+COLORS = set("red orange yellow green blue violet purple white gray black brown".split())
+
+
+def words(text):
+    return re.findall(r"[^\W_]+", text.casefold())
+
+
+def concepts(tokens):
+    return {FORMS.get(w, w) for w in tokens if w not in FILLER and w not in REFERENCE}
+
+
+def select(question, rows, chains):
+    """Require explicit content coverage in one line or one supported relation."""
+    tokens = set(words(question))
+    asks_reference = bool(tokens & REFERENCE)
+    needed = concepts(tokens)
+    if not needed or tokens & {"why", "not", "never", "and", "or", "who", "where", "without"}:
+        return []
+    # Adjacent headings qualify a step only when both lines are eligible.
+    headings = {r["source_unit_id"]: r for r in rows
+                if r["line"] == 1 and not r["quote"].endswith(".")}
+    matches = {}
+    for support in [[r] for r in rows] + chains:
+        row = support[-1]
+        quote = row["quote"]
+        label, colon, rest = quote.partition(":")
+        redirect = rest.strip().casefold().startswith("see ")
+        if redirect != asks_reference or (redirect and needed != concepts(words(label))):
+            continue
+        if not quote.endswith(".") and not ("revision" in words(quote) and "edition" in needed):
+            continue
+        have = concepts(words(quote))
+        if have & COLORS:
+            have.add("color")
+        if "how" in tokens and "many" not in tokens:
+            if colon or words(quote)[0] in {"a", "an", "the"}:
+                continue
+        if "many" in needed:
+            if not have & {"one", "two", "three"}:
+                continue
+            have.add("many")
+        if len(support) > 1:
+            # The graph supplies the alias, not arbitrary words from a neighbor.
+            alias = concepts(words(support[0]["quote"].partition(":")[0]))
+            if not alias <= needed:
+                continue
+            have |= alias
+        elif row["line"] == 2 and not needed <= have and not colon:
+            heading = headings.get(row["source_unit_id"])
+            if heading and heading["revision_id"] == row["revision_id"]:
+                have |= concepts(words(heading["quote"]))
+                support = [heading, row]
+        if not needed <= have:
+            continue
+        if len(needed) < 2 and not (colon and needed == concepts(words(label))):
+            continue
+        matches[row["evidence_id"]] = support
+    # A ranking score cannot resolve contradictory or ambiguous statements.
+    return next(iter(matches.values())) if len(matches) == 1 else []
+
+
+def expand(c, pin, question):
+    """Seed from exact terms on permitted redirect claims, bounded before traversal."""
+    text = " " + " ".join(words(question)) + " "
+    seeds = c.execute("""
+        WITH visible AS MATERIALIZED (
+            SELECT lower(split_part(data->>'quote', ':', 1)) AS alias
+            FROM claim WHERE (scope,rel,generation)=(%s,%s,%s) AND kind='SEE_ALSO'
+        )
+        SELECT DISTINCT alias FROM visible
+        WHERE strpos(%s, ' ' || alias || ' ') > 0 ORDER BY alias LIMIT %s
+    """, (*pin, text, MAX_SEEDS + 1)).fetchall()
+    if len(seeds) > MAX_SEEDS:
+        return []
+    return [path for alias, in seeds if (path := search.graph(c, pin, alias))]
+
+
+def confirm(c, pin, support):
+    """One new snapshot prevents combining grants or editions across reopens."""
+    with search.request(c, pin[1]) as current:
+        if current != pin:
+            return False
+        return all(search.reopen(c, current, row["evidence_id"]) == row for row in support)
+
+
+def ask(c, question, *, expect=None, generation=None, graph=True, trace=None):
+    if (not question.strip() or len(question) > 512 or "\0" in question
+            or generation is not None and not 1 <= generation < 2**63):
+        raise ValueError("Expected a nonblank question up to 512 characters and a positive generation")
+    withheld = {"status": "abstained", "evidence": []}
+    with search.request(c, expect) as pin:
+        if not pin or (generation is not None and generation != pin[2]):
+            return withheld
+        tokens = words(question)
+        keywords = sorted(set(tokens) - FILLER | concepts(tokens))[:32]
+        if not keywords:
+            return withheld
+        hits = search.ranked(c, pin, "fusion", question, K, keywords=keywords)
+        rows = [{k: v for k, v in hit.items() if k not in ("score", "lanes")} for hit in hits]
+        chains = expand(c, pin, question) if graph else []
+        # Evaluation only. Never expose ranked neighbors as citations.
+        if trace is not None:
+            trace.update(ranked=[r["evidence_id"] for r in rows],
+                         expanded=[[r["evidence_id"] for r in path] for path in chains])
+        support = select(question, rows, chains)
+    if not support or not confirm(c, pin, support):
+        return withheld
+    return {"status": "answered", "answer": support[-1]["quote"],
+            "answer_evidence_id": support[-1]["evidence_id"], "evidence": support,
+            "scope": pin[0], "release": pin[1], "generation": pin[2],
+            "path": ["SEE_ALSO", "DEFINES"] if support in chains else []}

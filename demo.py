@@ -87,7 +87,9 @@ def main(args):
             run("ingest", "python", "acceptance.py")
         case ["publish", edition, generation]:
             run("ingest", "python", "-m", "retrieval", "publish", edition, generation)
-        case ["search" | "source", *_]:
+        case ["eval-nlq"]:
+            run("ingest", "python", "nlq_eval.py")
+        case ["nlq" | "search" | "source", *_]:
             print(json.dumps(query(*args), indent=2))
         case ["ask", expected]:
             import answer
@@ -96,7 +98,7 @@ def main(args):
             import answer
             answer.gate(query, application=args[0] == "app-gate")
         case _:
-            raise SystemExit("Use setup [--reuse], web, check-app, check, publish, search, source, ask, app-gate or gate. See README.md.")
+            raise SystemExit("Use setup [--reuse], web, check-app, check, publish, nlq, eval-nlq, search, source, ask, app-gate or gate. See README.md.")
 
 
 if __name__ == "__main__":

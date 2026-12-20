@@ -68,7 +68,8 @@ def graph(c, pin, text):
     if len(hits) != 1:
         return []
     ref, definition, target = hits[0]
-    if target != store.term(revision, "sensor offset"):
+    term = definition["quote"].partition(":")[0].casefold()
+    if target != store.term(revision, term):
         return []
     for kind, row in (("SEE_ALSO", ref), ("DEFINES", definition)):
         if row["revision_id"] != revision:
@@ -87,6 +88,11 @@ LEXICAL = VISIBLE + """
     FROM visible, plainto_tsquery('simple',%s) q
     WHERE words @@ q ORDER BY score DESC,eid LIMIT %s
 """
+LEXICAL_ANY = VISIBLE + """
+    SELECT data, ts_rank_cd(words,q) AS score
+    FROM visible, websearch_to_tsquery('simple',%s) q
+    WHERE words @@ q ORDER BY score DESC,eid LIMIT %s
+"""
 VECTOR = VISIBLE + """
     SELECT data, 1-(vec <=> %s::vector) AS score
     FROM visible ORDER BY score DESC,eid LIMIT %s
@@ -98,12 +104,13 @@ def query_vector(text):
     return encode(text, query=True)
 
 
-def ranked(c, pin, route, text, k):
+def ranked(c, pin, route, text, k, *, keywords=None):
     # A shared candidate below K in both lanes can still win after fusion.
     pool = min(4 * k, 80) if route == "fusion" else k
     lanes = {}
     if route in ("lexical", "fusion"):
-        lanes["lexical"] = c.execute(LEXICAL, (*pin, text, pool)).fetchall()
+        sql, query = (LEXICAL, text) if keywords is None else (LEXICAL_ANY, " OR ".join(keywords))
+        lanes["lexical"] = c.execute(sql, (*pin, query, pool)).fetchall()
     if route in ("vector", "fusion"):
         lanes["vector"] = c.execute(VECTOR, (*pin, query_vector(text), pool)).fetchall()
     results = {}
@@ -140,7 +147,12 @@ def source(c, expect, eid, *, scope=None, generation=None):
     with request(c, expect) as pin:
         if not pin or not expect or scope not in (None, pin[0]) or generation not in (None, pin[2]):
             return None
-        row = c.execute("""SELECT data FROM eligible
-                           WHERE (scope,rel,generation,eid)=(%s,%s,%s,%s)""",
-                        (*pin, eid)).fetchone()
-        return verify(row[0], pin) if row else None
+        return reopen(c, pin, eid)
+
+
+def reopen(c, pin, eid):
+    """Reauthorize one row in the caller's active read-only snapshot."""
+    row = c.execute("""SELECT data FROM eligible
+                       WHERE (scope,rel,generation,eid)=(%s,%s,%s,%s)""",
+                    (*pin, eid)).fetchone()
+    return verify(row[0], pin) if row else None

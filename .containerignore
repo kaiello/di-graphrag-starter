@@ -19,3 +19,4 @@ web/*
 !web/index.html
 !web/style.css
 !web/app.js
+!nlq_eval.py
