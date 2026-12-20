@@ -5,10 +5,8 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
-from psycopg import sql
-
 import ingest
-from retrieval import nlq, store
+from retrieval import nlq
 
 # These are checks of the frozen sources, never input to retrieval or selection.
 KEY = {
@@ -50,8 +48,19 @@ DEV = [
 ]
 
 
+def check_splits(dev, held):
+    """Detect identical token sequences without removing or rewriting cases."""
+    known = {tuple(nlq.words(case[0])) for case in dev}
+    overlap = [i for i, case in enumerate(held, 1) if tuple(nlq.words(case[0])) in known]
+    if overlap:
+        raise ValueError(f"Normalized development overlap at held cases {overlap}")
+
+
 @contextmanager
 def disposable():
+    from psycopg import sql
+    from retrieval import store
+
     name = "accept_nlq_" + uuid4().hex
     with store.connect() as admin:
         admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
@@ -80,6 +89,8 @@ def truth(projection, rel, key):
 
 
 def evaluate(db, projection, cases, graph):
+    from retrieval import store
+
     totals = dict(questions=len(cases), positives=0, ranked_at_5=0, retrieved=0,
                   complete_support=0, exact=0, correct_abstentions=0,
                   false_answers=0, misses=[], graph_answers=0)
@@ -138,7 +149,46 @@ def evaluate(db, projection, cases, graph):
     return totals
 
 
+def check_alias_seeds(pin):
+    """Use session-local test labels only. Never manufacture a verified citation."""
+    from retrieval import search, store
+
+    for role in ("reader", "outsider"):
+        with store.connect(role) as c:
+            # Preserve real claim visibility and edition filters. Only the label
+            # changes in this connection, which closes before ordinary scoring.
+            c.execute("""
+                CREATE TEMP VIEW claim AS
+                SELECT scope, rel, generation, kind,
+                       jsonb_build_object('quote', 'SeLf-Check: see guide mark.') AS data
+                FROM public.claim
+            """)
+            with search.request(c, pin[1]) as current:
+                assert current == (pin if role == "reader" else None)
+                for q in ("What is self-check?", "SELF CHECK", "self / check", "self_check"):
+                    expected = ["SeLf-Check"] if role == "reader" else []
+                    assert nlq.seed_aliases(c, pin, q) == expected
+                for q in ("check self", "myself check", "self checklist", "self new check"):
+                    assert not nlq.seed_aliases(c, pin, q)
+                for wrong in (("other", pin[1], pin[2]), (pin[0], "r1", pin[2]),
+                              (pin[0], pin[1], pin[2] + 1)):
+                    assert not nlq.seed_aliases(c, wrong, "self check")
+
+    with store.connect("reader") as c, search.request(c, pin[1]) as current:
+        assert current == pin
+        graph, = nlq.expand(c, pin, "Define INDICATOR-drift.")
+        assert [r["quote"] for r in graph] == [KEY["alias"][0], KEY["definition"][0]]
+        assert not nlq.expand(c, pin, "Define drift indicator.")
+    print("PASS scoped PostgreSQL seed matching and original Mica graph key")
+
+
 def main():
+    from retrieval import store
+
+    held = json.loads(Path("nlq_holdout.json").read_text(encoding="utf-8"))
+    if len(held) != 15:
+        raise ValueError("Expected all 15 held regression cases")
+    check_splits(DEV, held)
     projection = ingest.project(ingest.ROOT)
     with disposable() as db:
         store.migrate(db)
@@ -146,10 +196,9 @@ def main():
         store.project(db)
         store.index(db)
         assert store.publish(db, "r2", 0)
+        check_alias_seeds((projection["scope_id"], "r2", 1))
         alias = truth(projection, "r2", "alias")
         db.execute("INSERT INTO permit VALUES ('limited','r2',%s)", (alias["evidence_id"],))
-        held = json.loads(Path("nlq_holdout.json").read_text(encoding="utf-8"))
-        assert len(held) == 15 and not {q[0] for q in held} & {q[0] for q in DEV}
         suites = {"dev": DEV, "held": held}
         for name, cases in suites.items():
             for graph in (False, True):
