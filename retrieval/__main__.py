@@ -15,6 +15,13 @@ def main():
     q.add_argument("text")
     q.add_argument("--k", type=int, default=5)
     q.add_argument("--expect")
+    question = commands.add_parser("nlq")
+    question.add_argument("question")
+    question.add_argument("--expect", choices=store.EDITIONS)
+    question.add_argument("--generation", type=int)
+    question.add_argument("--no-graph", action="store_true")
+    question.add_argument("--passages", action="store_true",
+                          help="Show reverified search results without selecting an answer")
     source = commands.add_parser("source")
     source.add_argument("edition")
     source.add_argument("evidence_id")
@@ -45,6 +52,10 @@ def main():
                 result = c.execute("SELECT rel,generation FROM active").fetchone()
                 if not result[0]:
                     raise SystemExit("No active release")
+            case "nlq":
+                from . import nlq
+                result = nlq.ask(c, args.question, expect=args.expect, generation=args.generation,
+                                 graph=not args.no_graph, passages=args.passages)
             case "search":
                 result = search.read(c, args.route, args.text, args.k, args.expect)
             case "source":

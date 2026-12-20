@@ -1,5 +1,9 @@
 # Local retrieval v1
 
+> Historical scope. The [terminal v1.3 specification](nlq-v1.3.md) and
+> [current runbook](run-nlq-v1.3.md) supersede this as the main application
+> path. The original commands and test records below remain for replay.
+
 ## Objective and scope
 Give a local operator verified text and PDF page links for the selected Mica
 edition. A final optional, bounded CPU language model test follows retrieval.

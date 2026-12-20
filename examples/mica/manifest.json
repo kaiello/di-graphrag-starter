@@ -1,0 +1,49 @@
+{
+  "version": "1.4",
+  "scope": "lantern-vale",
+  "releases": {
+    "r1": [
+      {
+        "document": "mica-vane",
+        "revision": "r1",
+        "file": "mica-r1.pdf",
+        "format": "pdf",
+        "sha256": "24684f11bd0bf9c1ab28357501861e9a7bba78a618f79d3c20ad15e68c7dccbe",
+        "labels": [
+          null,
+          "A-1"
+        ]
+      },
+      {
+        "document": "workshop",
+        "revision": "r1",
+        "file": "notes.md",
+        "format": "markdown",
+        "sha256": "762fda27d53a30213730dced920d10f2eaeb54b7e148bb4d06b4200ab0f379a4",
+        "labels": []
+      }
+    ],
+    "r2": [
+      {
+        "document": "mica-vane",
+        "revision": "r2",
+        "file": "mica-r2.pdf",
+        "format": "pdf",
+        "sha256": "b7cf751b6e2016c7b68c3c99105754e57bb0e5b0ed57bf380b7b5b76944ea426",
+        "labels": [
+          null,
+          "A-1",
+          "A-2"
+        ]
+      },
+      {
+        "document": "workshop",
+        "revision": "r1",
+        "file": "notes.md",
+        "format": "markdown",
+        "sha256": "762fda27d53a30213730dced920d10f2eaeb54b7e148bb4d06b4200ab0f379a4",
+        "labels": []
+      }
+    ]
+  }
+}

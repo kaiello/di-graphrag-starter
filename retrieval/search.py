@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 
 import ingest
+from .rank import LEXICAL, VECTOR, query_vector, ranked as rank
 
 
 @contextmanager
@@ -68,7 +69,8 @@ def graph(c, pin, text):
     if len(hits) != 1:
         return []
     ref, definition, target = hits[0]
-    if target != store.term(revision, "sensor offset"):
+    term = definition["quote"].partition(":")[0].casefold()
+    if target != store.term(revision, term):
         return []
     for kind, row in (("SEE_ALSO", ref), ("DEFINES", definition)):
         if row["revision_id"] != revision:
@@ -77,42 +79,8 @@ def graph(c, pin, text):
     return [ref, definition]
 
 
-VISIBLE = """
-    WITH visible AS MATERIALIZED (
-        SELECT * FROM eligible WHERE (scope,rel,generation)=(%s,%s,%s)
-    )
-"""
-LEXICAL = VISIBLE + """
-    SELECT data, ts_rank_cd(words,q) AS score
-    FROM visible, plainto_tsquery('simple',%s) q
-    WHERE words @@ q ORDER BY score DESC,eid LIMIT %s
-"""
-VECTOR = VISIBLE + """
-    SELECT data, 1-(vec <=> %s::vector) AS score
-    FROM visible ORDER BY score DESC,eid LIMIT %s
-"""
-
-
-def query_vector(text):
-    from .encoder import encode
-    return encode(text, query=True)
-
-
-def ranked(c, pin, route, text, k):
-    # A shared candidate below K in both lanes can still win after fusion.
-    pool = min(4 * k, 80) if route == "fusion" else k
-    lanes = {}
-    if route in ("lexical", "fusion"):
-        lanes["lexical"] = c.execute(LEXICAL, (*pin, text, pool)).fetchall()
-    if route in ("vector", "fusion"):
-        lanes["vector"] = c.execute(VECTOR, (*pin, query_vector(text), pool)).fetchall()
-    results = {}
-    for lane, hits in lanes.items():
-        for rank, (item, score) in enumerate(hits, 1):
-            result = results.setdefault(item["evidence_id"], {**item, "score": 0, "lanes": {}})
-            result["lanes"][lane] = {"rank": rank, "score": score}
-            result["score"] += 1 / (60 + rank) if route == "fusion" else score
-    return sorted(results.values(), key=lambda d: (-d["score"], d["evidence_id"]))[:k]
+def ranked(c, pin, route, text, k, *, keywords=None):
+    return rank(c, pin, route, text, k, keywords=keywords, vectorize=query_vector)
 
 
 def retrieve(c, pin, route, text, k):
@@ -140,7 +108,12 @@ def source(c, expect, eid, *, scope=None, generation=None):
     with request(c, expect) as pin:
         if not pin or not expect or scope not in (None, pin[0]) or generation not in (None, pin[2]):
             return None
-        row = c.execute("""SELECT data FROM eligible
-                           WHERE (scope,rel,generation,eid)=(%s,%s,%s,%s)""",
-                        (*pin, eid)).fetchone()
-        return verify(row[0], pin) if row else None
+        return reopen(c, pin, eid)
+
+
+def reopen(c, pin, eid):
+    """Reauthorize one row in the caller's active read-only snapshot."""
+    row = c.execute("""SELECT data FROM eligible
+                       WHERE (scope,rel,generation,eid)=(%s,%s,%s,%s)""",
+                    (*pin, eid)).fetchone()
+    return verify(row[0], pin) if row else None

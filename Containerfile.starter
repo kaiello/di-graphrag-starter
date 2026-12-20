@@ -1,0 +1,21 @@
+FROM docker.io/library/python@sha256:782412e85d0f0984994c290652577d4018aff08145c85b262bb63dc0c7522254 AS common
+WORKDIR /app
+COPY requirements.txt .
+RUN python -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: -r requirements.txt \
+    && python -m pip check \
+    && chown 65534:65534 /app
+COPY retrieval/requirements.txt retrieval/
+RUN python -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: -r retrieval/requirements.txt \
+    && python -m pip check
+COPY di_text.py .
+COPY retrieval/encoder.py retrieval/assets.py retrieval/rank.py retrieval/nlq.py retrieval/__init__.py ./retrieval/
+COPY portable/__init__.py portable/pack.py portable/model.py ./portable/
+ENV PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false
+CMD ["sleep", "infinity"]
+
+FROM common AS pipeline
+COPY portable/pipeline.py portable/load.py portable/schema.sql ./portable/
+
+FROM common AS query
+COPY portable/query.py ./portable/
+USER 65534:65534

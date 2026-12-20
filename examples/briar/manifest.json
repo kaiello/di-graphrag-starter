@@ -1,0 +1,49 @@
+{
+  "version": "1.4",
+  "scope": "briar-playhouse",
+  "releases": {
+    "r1": [
+      {
+        "document": "stage-calls",
+        "revision": "r1",
+        "file": "briar-r1.pdf",
+        "format": "pdf",
+        "sha256": "aa8baddba70a49dc390c0fe4a66528bb9f605d3f6496e5f612eceeb348a3f16b",
+        "labels": [
+          null,
+          "B-1"
+        ]
+      },
+      {
+        "document": "prop-care",
+        "revision": "r1",
+        "file": "prop-care.md",
+        "format": "markdown",
+        "sha256": "67580c8bbb88ea6ebd29da956e30f16c9faa02e0651d999e51bba779f8d44d00",
+        "labels": []
+      }
+    ],
+    "r2": [
+      {
+        "document": "stage-calls",
+        "revision": "r2",
+        "file": "briar-r2.pdf",
+        "format": "pdf",
+        "sha256": "492a61012b5fe0c98a4e065b3642dc41b72071526b5b7f0210d6a9a4a2c5b223",
+        "labels": [
+          null,
+          "B-1",
+          "B-2"
+        ]
+      },
+      {
+        "document": "prop-care",
+        "revision": "r1",
+        "file": "prop-care.md",
+        "format": "markdown",
+        "sha256": "67580c8bbb88ea6ebd29da956e30f16c9faa02e0651d999e51bba779f8d44d00",
+        "labels": []
+      }
+    ]
+  }
+}

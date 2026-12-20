@@ -1,5 +1,9 @@
 # Local retrieval v1 runbook
 
+> Historical scope. The [terminal v1.3 specification](nlq-v1.3.md) and
+> [current runbook](run-nlq-v1.3.md) supersede this as the main application
+> path. The original commands and test records below remain for replay.
+
 Run from the repository root. Use 64-bit CPython 3.12, a running Linux amd64
 Podman engine with read-only mounts from this checkout, and a Compose provider.
 Tested with Windows Python 3.12.7, Podman 5.7.1, podman-compose 1.5.0 and a
