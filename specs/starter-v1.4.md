@@ -44,14 +44,20 @@ lowercase letter and use up to 63 lowercase letters, digits and hyphens.
 - Use `markdown` with `[]` for UTF-8 Markdown. Use `pdf` with one entry per
   physical page in order. Use null when no label is printed. A declared
   label must match the only explicit `Page TOKEN` line on that page.
+  The token contains ASCII letters, digits or hyphens. A full label-shaped
+  line with different case or spacing fails validation. Longer prose such
+  as `Page breaks are ignored.` retains its original place in the text.
   Native text only. Unsupported layouts, scanned pages, tables and OCR
   are outside the handoff.
 - [mapping.json](../examples/briar/mapping.json) assigns exactly one
   `documents` rule per document. `prose` keeps each nonblank line, including
   Markdown headings. `glossary` maps `name: definition.` and
   `name: see target.` lines, keeping non-colon lines as `context`.
-  Keep statements on one line, one colon, terminal period and lowercase
-  `see `. The key is the ordered sequence of case-folded word tokens.
+  Keep each statement on one line with a final period. Separate a
+  colon-free term from its body with `: `. Definition bodies may contain
+  further colons, as in `dial ratio: set to 2:1 when idle.` Redirects
+  require lowercase `see ` followed by a nonempty, colon-free target
+  without surrounding whitespace. Keys use ordered case-folded word tokens.
   Duplicate keys across a release, unresolved targets, cycles and
   cross-revision joins fail the whole graph. A procedure is ordinary prose.
 - [grants.json](../examples/briar/grants.json) maps each release under
@@ -90,6 +96,10 @@ the original source identity, physical page and explicit printed label or
 Markdown line, normalized text basis, span and quote digest. Separate run
 timestamps from stable identity. Extend the [semantic contract](../contracts/semantic/v0.1/README.md)
 through versioning. Quarantine incomplete or ambiguous batches before loading.
+
+Only ingest creates missing stage directories. Reject parent traversal,
+symbolic links and junctions in the stage path before reading or writing.
+The local operator controls the directory tree during a run.
 
 ### 2. Embed
 

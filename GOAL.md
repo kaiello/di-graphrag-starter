@@ -10,6 +10,10 @@ the application should abstain. No frontend is planned.
 **Next review.** The [local v1.4 implementation](specs/run-starter-v1.4.md)
 includes an isolated engineering replay. Ask a separate team to run unchanged
 images without coaching on a different synthetic corpus with two revisions.
+Review portability, isolation, promotion, rollback and exact evidence
+separately from paraphrase quality. The earlier Mica holdout yielded
+only 2 exact answers among 11 supported questions.
+
 DI owns the versioned contract, reference images and conformance tests.
 Delivery teams own their documents, mappings, access configuration and
 expected answers.
