@@ -1,10 +1,13 @@
-"""Compare two independent v1.4 readback receipts without opening corpus files."""
+"""Compare independent v1.4 and v1.5 readback receipts without opening corpus files."""
 from collections import Counter, defaultdict
 from hashlib import sha256
 import json
 from pathlib import Path
 import re
 import sys
+
+from di_text import Rejected, canonical, digest, identifier
+from portable import pack
 
 
 class InvalidReceipt(ValueError):
@@ -32,14 +35,33 @@ def tuples(batch, key, width):
     return result
 
 
-def check_graph(batch, evidence, passages, identities):
-    """Resolve both supported claims and their endpoints inside this release."""
+def release_version(batch):
+    """Use the recorded contract. Neither the running image nor path depth determines it."""
+    provenance = batch.get("provenance")
+    require(isinstance(provenance, dict) and provenance.get("version") in
+            (pack.VERSION, pack.SCOPED_VERSION), "missing or unsupported release version")
+    for field, keys in (("inputs", {"manifest", "mapping", "grants"}),
+                        ("artifacts", {"ingest", "embed", "graph"})):
+        data = provenance.get(field)
+        require(isinstance(data, dict) and data.keys() == keys and
+                all(token(h) and re.fullmatch("[0-9a-f]{64}", h) for h in data.values()),
+                f"invalid {field} provenance")
+    schema, profile = provenance.get("schema"), provenance.get("profile")
+    require(token(schema) and re.fullmatch("[0-9a-f]{64}", schema), "invalid schema provenance")
+    require(isinstance(profile, dict) and digest(canonical(profile)) == batch["profile_id"],
+            "invalid embedding provenance")
+    return provenance["version"]
+
+
+def check_graph(batch, evidence, passages, identities, version):
+    """Derive the directed endpoints from each claim's own supporting row."""
     edges = tuples(batch, "edges", 4)
     by_id = {eid: (kind, src, dst) for eid, kind, src, dst in edges}
     require(len(by_id) == len(edges) == len(set(by_id.values())), "duplicate graph identity")
     contains, claims, terms = set(), set(), set()
-    support, definitions = defaultdict(set), defaultdict(set)
+    support = defaultdict(set)
     for eid, (kind, src, dst) in by_id.items():
+        require(eid == identifier("edge", kind, src, dst), "edge identity mismatch")
         if kind == "HAS_PASSAGE":
             contains.add((src, dst))
         elif kind == "SUPPORTED_BY":
@@ -50,7 +72,6 @@ def check_graph(batch, evidence, passages, identities):
             terms.add(dst)
             if kind == "DEFINES":
                 require(src in passages, "unknown defining passage")
-                definitions[dst].add(passages[src]["revision_id"])
             else:
                 terms.add(src)
         else:
@@ -61,17 +82,27 @@ def check_graph(batch, evidence, passages, identities):
     require(all(len(ids) == 1 for ids in support.values())
             and len(set().union(*support.values())) == len(claims), "ambiguous support")
     require(not terms.intersection(identities | set(by_id)), "term collides with a non-term")
-    targets = {}
-    for eid in claims:
-        kind, src, dst = by_id[eid]
-        for key in support[eid]:
+
+    redirects, definitions = {}, set()
+    try:
+        for eid in claims:
+            kind, src, dst = by_id[eid]
+            key, = support[eid]
             row = evidence[key]
+            # v1.4 binds terms to a revision. v1.5 binds them to one scope
+            # and release, allowing the next claim to be in a different file.
+            require(pack.links(row, "glossary", version) == (kind, (src, dst)),
+                    "claim endpoints disagree with supporting evidence")
             if kind == "DEFINES":
-                require(src == row["passage_id"], "definition supported by wrong passage")
+                require(dst not in definitions, "ambiguous definition")
+                definitions.add(dst)
             else:
-                require(src != dst and definitions[dst] == {row["revision_id"]},
-                        "unresolved or cross-revision reference")
-                require(targets.setdefault(src, dst) == dst, "ambiguous alias")
+                require(src not in redirects, "ambiguous alias")
+                redirects[src] = dst
+        require(definitions.isdisjoint(redirects), "term both redirects and defines")
+        pack.check_redirects(redirects, definitions, version)
+    except Rejected as exc:
+        raise InvalidReceipt(str(exc)) from exc
     return set(by_id), terms
 
 
@@ -80,7 +111,12 @@ def inspect_store(receipt):
     releases = receipt["releases"]
     require(isinstance(releases, dict) and len(releases) >= 2, "expected two or more releases")
     identities, links, counts = defaultdict(set), {}, Counter()
+    version = None
     for rel, batch in releases.items():
+        require(isinstance(batch, dict), "invalid release")
+        current = release_version(batch)
+        require(version is None or current == version, "mixed release versions")
+        version = current
         scope, profile, rows = batch["scope"], batch["profile_id"], batch["rows"]
         require(token(rel) and token(scope) and token(profile), "missing release identity")
         require(isinstance(rows, list) and rows, "empty release")
@@ -125,7 +161,7 @@ def inspect_store(receipt):
         permits = tuples(batch, "permits", 2)
         require(permits and all(role in {"reader", "limited", "outsider"} and eid in evidence
                                 for role, eid in permits), "missing or foreign grants")
-        edge_ids, terms = check_graph(batch, evidence, passages, nodes)
+        edge_ids, terms = check_graph(batch, evidence, passages, nodes, version)
         identities["edge"].update(edge_ids)
         identities["term"].update(terms)
         identities["pair"].update(pairs)

@@ -91,6 +91,37 @@ class LanternControls(unittest.TestCase):
         self.assertFalse(report["safe"])
         self.assertEqual(report["modes"]["full"]["false_ids"], [self.case["id"]])
 
+    def mock_staged_project(self):
+        services = {role: f"cid-{role}" for role in evaluate.starter.SERVICES}
+        owned = [(role, cid, True) for role, cid in services.items()]
+        expected = {"pipeline": "a" * 64, "query": "b" * 64}
+        for name, value in (("starter.service_ids", services), ("starter.owned", owned),
+                            ("starter.image_set", expected), ("pack.read", b"instance"),
+                            ("pack.config", {}), ("pack.project", {"rows": self.rows}),
+                            ("frozen", ({}, self.rows, {"dev": [self.case]}))):
+            self.enterContext(patch("eval_graph." + name, return_value=value))
+        return services, expected
+
+    def test_running_image_mismatch_blocks_questions(self):
+        services, _ = self.mock_staged_project()
+        # Use real conform.isolation with an unexpected running reader image.
+        inspected = [{"Id": services["reader"], "Image": "sha256:" + "d" * 64}]
+        with patch("eval_graph.starter.pod", return_value=json.dumps(inspected)), \
+                patch("eval_graph.batch") as batch:
+            with self.assertRaisesRegex(Rejected, "unexpected application image"):
+                evaluate.run("trial", "dev")
+            batch.assert_not_called()
+
+    def test_report_includes_running_image_metadata_without_changing_scores(self):
+        services, expected = self.mock_staged_project()
+        images = {name: {"id": value, "os": "linux", "arch": "amd64", "digest": "sha256:" + "e" * 64}
+                  for name, value in {**expected, "db": "c" * 64}.items()}
+        with patch("eval_graph.conform.isolation", return_value=(images, {})) as isolation, \
+                patch("eval_graph.batch", return_value=[self.modes]):
+            result = evaluate.run("trial", "dev")
+        isolation.assert_called_once_with("trial", services, expected)
+        self.assertEqual(result, {**self.report(), "images": images})
+
     def test_worker_input_contains_only_questions_and_verifies_role(self):
         with patch("eval_graph.subprocess.run") as call:
             call.return_value.stdout = canonical(["limited", list(self.catalog), [self.modes]])

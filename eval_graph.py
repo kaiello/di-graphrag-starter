@@ -216,7 +216,7 @@ def run(project, split):
     owned = starter.owned(root.name, instance)
     require(len(owned) == len(starter.SERVICES) and
             {role: cid for role, cid, up in owned if up} == services, "inactive or foreign project")
-    conform.isolation(project, services, {})
+    images, _ = conform.isolation(project, services, starter.image_set())
     samples = []
     for role in sorted(pack.ROLES):
         cases = [case for case in splits[split] if case["role"] == role]
@@ -224,7 +224,7 @@ def run(project, split):
             catalog = visible_rows(rows, role)
             samples.extend((case, result, catalog) for case, result in zip(
                 cases, batch(services[role], role, cases, catalog), strict=True))
-    return score(split, samples)
+    return {**score(split, samples), "images": images}
 
 
 if __name__ == "__main__":
