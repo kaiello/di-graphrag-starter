@@ -2,7 +2,7 @@
 
 ## Self-serve handoff
 
-See the [engineering receipt](../specs/starter-receipt-v1.4.1.md) and
+See the [engineering receipt](../specs/starter-receipt-v1.4.2.md) and
 [team trial checklist](../docs/acceptance.md). Follow the
 [local acceptance gate](../specs/starter-v1.4.md#local-acceptance-gate).
 DI supplies the contract, reference images and conformance suite. A delivery

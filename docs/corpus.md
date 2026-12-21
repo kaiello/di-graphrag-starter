@@ -16,7 +16,7 @@ unused project name. This example creates only fictional sailing-club text
 under the ignored `out/` directory.
 
 ```powershell
-$pack = 'out/own-pack141'
+$pack = 'out/own-pack142'
 if (Test-Path -LiteralPath $pack) { throw 'Choose an unused pack directory' }
 New-Item -ItemType Directory -Path "$pack/sources" -Force | Out-Null
 $terms = "harbor wink: see mooring signal.`nmooring signal: two silver pennants above the pier.`n"
@@ -46,19 +46,19 @@ Stop on any nonzero exit. `init` snapshots the pack. The initial generation
 is 0 and the first successful promotion advances it to 1.
 
 ```powershell
-python -B starter.py ownpack141 init out/own-pack141
-python -B starter.py ownpack141 replay r1 0
-$answer = python -B starter.py ownpack141 ask "What does harbor wink mean?" --expect r1 --generation 1 | ConvertFrom-Json
+python -B starter.py ownpack142 init out/own-pack142
+python -B starter.py ownpack142 replay r1 0
+$answer = python -B starter.py ownpack142 ask "What does harbor wink mean?" --expect r1 --generation 1 | ConvertFrom-Json
 $answer.answer
 $answer.path
 if ($answer.status -ne 'answered' -or $answer.evidence.Count -ne 2) { throw 'Missing support' }
 foreach ($row in $answer.evidence) {
-    python -B starter.py ownpack141 source $row.evidence_id --expect r1 --generation 1
+    python -B starter.py ownpack142 source $row.evidence_id --expect r1 --generation 1
 }
-python -B starter.py ownpack141 ask "What does harbor wink mean?" --no-graph
-python -B starter.py ownpack141 ask "How should I fold the canvas sail?"
-python -B starter.py ownpack141 ask "What is the harbor fee?"
-python -B starter.py ownpack141 stop
+python -B starter.py ownpack142 ask "What does harbor wink mean?" --no-graph
+python -B starter.py ownpack142 ask "How should I fold the canvas sail?"
+python -B starter.py ownpack142 ask "What is the harbor fee?"
+python -B starter.py ownpack142 stop
 ```
 
 | Probe | Expected result |
@@ -125,6 +125,10 @@ and hyphens. A standalone line such as `Page One` counts as a label.
 Use `null` only for absent labels. A multiline Docling cell is checked line
 by line. Unsupported standalone forms such as `Page A/1` and `Page 1 of 2`
 are rejected. Retain ordinary prose such as `Page breaks are ignored.`
+Ordinary headings like `Page Summary` and definitions like `page: verso.`
+stay in the text. The [label rules](../specs/starter-v1.4.md#pdf-labels)
+reserve declared words across the whole PDF. Check alphabetic labels
+against the original manually, since an undeclared word can resemble a heading.
 Never infer a printed label from a page number. Every page needs usable
 native text in addition to any label. After ingest, inspect the page, line,
 quote and offsets in `out/di14<project>/work/<release>/ingest.json`.

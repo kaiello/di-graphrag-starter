@@ -59,7 +59,7 @@ def models(*, download=False):
 
 def image_name(target):
     # Source builds and privately loaded images may share an engine.
-    tag = os.environ.get("DI_STARTER_TAG", "1.4.1")
+    tag = os.environ.get("DI_STARTER_TAG", "1.4.2")
     require(re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", tag), "invalid DI_STARTER_TAG")
     return f"localhost/di-{target}:{tag}"
 
