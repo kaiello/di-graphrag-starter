@@ -60,6 +60,20 @@ class LanternControls(unittest.TestCase):
         result = self.report()["modes"]["full"]
         self.assertEqual((result["complete"], result["exact_path"], result["exact"]), (1, 1, 0))
 
+    def test_direct_definitions_cannot_carry_a_path_or_seed(self):
+        row = self.chain[-1]
+        seed = {"origin": "hit", "rank": 1, "evidence_id": row["evidence_id"]}
+        search = dict(self.modes["full"][0], passages=[row], paths=[])
+        answer = dict(self.modes["full"][1], evidence=[row], path=[], seed=seed)
+        with self.assertRaisesRegex(Rejected, "unexpected direct seed"):
+            evaluate.verified(self.case, "full", (search, answer), self.catalog)
+        del answer["seed"]
+        self.assertEqual(evaluate.verified(self.case, "full", (search, answer), self.catalog),
+                         ([row], [], [row]))
+        search["paths"] = [dict(rows=[row], steps=["DEFINES"], seed=seed)]
+        with self.assertRaisesRegex(Rejected, "bad path"):
+            evaluate.verified(self.case, "full", (search, answer), self.catalog)
+
     def test_suffix_does_not_count_as_graph_path(self):
         self.modes["full"][1] = evaluate.EMPTY
         self.path["rows"] = self.chain[1:]

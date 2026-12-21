@@ -116,7 +116,7 @@ def verified(case, mode, result, catalog):
                     and response["scope"] == hits[0]["scope"], "wrong pin")
     for path in paths:
         chain, seed = path["rows"], path["seed"]
-        require(1 <= len(chain) <= 3 and path["steps"] == ["SEE_ALSO"] * (len(chain) - 1)
+        require(2 <= len(chain) <= 3 and path["steps"] == ["SEE_ALSO"] * (len(chain) - 1)
                 + ["DEFINES"] and seed["evidence_id"] == chain[0]["evidence_id"], "bad path")
         for redirect, target in zip(chain, chain[1:]):
             ref = redirect["quote"].partition(": see ")[2]
@@ -139,6 +139,7 @@ def verified(case, mode, result, catalog):
                         and path["seed"] == answer["seed"]
                         for path in paths), "unsupported answer path")
         else:
+            require("seed" not in answer, "unexpected direct seed")
             require(all(row in hits for row in evidence), "unranked direct answer")
     return hits, paths, evidence
 

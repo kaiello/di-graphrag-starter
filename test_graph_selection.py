@@ -54,6 +54,55 @@ class ScopedSelection(unittest.TestCase):
             row = sample("hints", q)
             self.assertEqual(nlq.select_scoped(where, [row], [], RULES), [row] if valid else [])
 
+    def test_context_lines_and_article_locations_keep_their_source(self):
+        wrap = sample("book", "Wrap the brass mask in linen after rehearsal.")
+        self.assertEqual(nlq.select_scoped("How should I wrap the brass mask?", [wrap], [], RULES),
+                         [wrap])
+        for subject in ("The enamel pin", "A tin pin", "An enamel pin"):
+            row = sample("book", f"{subject} is inside the cedar case.")
+            self.assertEqual(nlq.select_scoped(f"Where is {subject.lower()}?", [row], [], RULES),
+                             [row])
+        row = sample("hints", "The spare pegs belong in the cloth pouch.")
+        question = "Where do the spare pegs belong?"
+        self.assertEqual(nlq.select_scoped(question, [row], [], RULES), [row])
+        other = sample("book", "Spare pegs belong under the counter.")
+        self.assertEqual(nlq.select_scoped(question, [row, other], [], RULES), [])
+        for quote in ("Spare pegs belong in the.", "Spare pegs do not belong in the pouch.",
+                      "Wash the spare pegs in the pouch.", "Spare pegs belong elsewhere."):
+            self.assertEqual(nlq.select_scoped(question, [sample("book", quote)], [], RULES), [])
+
+    def test_markdown_location_requires_both_adjacent_and_authorized_lines(self):
+        from di_text import source_unit
+
+        def rows(gap, step="Put it near the bridge."):
+            unit = source_unit("guide", None, None, "# Yellow flag" + gap + step)
+            return [{**p, "scope": PIN[0], "release": PIN[1], "revision_id": "guide",
+                     "document": "hints", "file": "guide.md", "source_unit_id": unit["source_unit_id"]}
+                    for p in unit["passages"]]
+
+        where = "Where should I put the yellow flag?"
+        for gap in ("\n", "\n\n"):
+            pair = rows(gap)
+            self.assertEqual(nlq.select_scoped(where, pair[::-1], [], RULES), pair)
+        title, step = pair
+        for field in ("revision_id", "scope", "release", "source_unit_id", "file", "document"):
+            other = "book" if field == "document" else "another"
+            self.assertEqual(nlq.select_scoped(where, [dict(title, **{field: other}), step], [], RULES),
+                             [], field)
+        for gap in ("\n \n", "\n\n\n", "\nAnother instruction.\n"):
+            first, *_, last = rows(gap)
+            self.assertEqual(nlq.select_scoped(where, [first, last], [], RULES), [])
+        for bad in ([title], [step], [dict(title, quote="Yellow flag"), step],
+                    rows("\n", "Wash it near the bridge."), rows("\n", "Put it aside."),
+                    [title, step, sample("book", "Put the yellow flag under the arch.")]):
+            self.assertEqual(nlq.select_scoped(where, bad, [], RULES), [])
+        for reopened in (pair, [None, step], [title, None], [title, dict(step, start=0)]):
+            repo = self.backend()
+            repo.ranked.return_value = pair
+            repo.reopen.side_effect = reopened
+            answer = nlq.ask(None, where, graph=False, backend=repo)
+            self.assertEqual(answer["evidence"], pair if reopened == pair else [])
+
     def backend(self):
         repo = Mock(cfg={"rules": RULES, "version": "1.5"})
         repo.request.side_effect = lambda *args: nullcontext(PIN)

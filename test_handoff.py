@@ -45,7 +45,7 @@ class HandoffTests(unittest.TestCase):
     def test_default_and_private_names_and_platform(self):
         with patch.dict(os.environ), patch.object(starter, "pod", side_effect=self.inspect):
             os.environ.pop("DI_STARTER_TAG", None)
-            self.assertEqual(starter.image_name("query"), "localhost/di-query:1.5.0")
+            self.assertEqual(starter.image_name("query"), "localhost/di-query:1.5.0-review1")
             os.environ["DI_STARTER_TAG"] = "source14"
             pair = starter.main(["images"])
             self.assertEqual(pair["query"]["tag"], "localhost/di-query:source14")

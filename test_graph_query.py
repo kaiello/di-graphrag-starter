@@ -27,21 +27,19 @@ class PathValidation(unittest.TestCase):
 
     def test_ranked_and_literal_seeds_are_distinct_and_ordered(self):
         self.db.execute.return_value.fetchall.return_value = [
-            (self.chain[1:],), (self.chain,), (self.chain[2:],)]
+            (self.chain[1:],), (self.chain,)]
         paths = self.repo.paths(self.db, PIN, ["vine stripe"], self.hits)
         self.assertEqual(self.db.execute.call_args.args[1], (*PIN, ["vine stripe"], ["c", "b", "a"]))
         self.assertEqual([path["seed"] for path in paths], [
             {"origin": "literal", "rank": 3, "evidence_id": "a"},
-            {"origin": "hit", "rank": 1, "evidence_id": "c"},
             {"origin": "hit", "rank": 2, "evidence_id": "b"}])
         self.assertEqual(paths[0]["rows"], self.hits[::-1])
         self.assertEqual(paths[0]["steps"], ["SEE_ALSO", "SEE_ALSO", "DEFINES"])
-        self.assertEqual(paths[1]["steps"], ["DEFINES"])
-        self.assertEqual(paths[2]["steps"], ["SEE_ALSO", "DEFINES"])
+        self.assertEqual(paths[1]["steps"], ["SEE_ALSO", "DEFINES"])
 
     def test_unverified_or_incomplete_chain_fails_closed(self):
         a, b, c = self.chain
-        for path in ([a, c], [a, b], [a, [b[0], "wrong", *b[2:]], c],
+        for path in ([c], [a, c], [a, b], [a, [b[0], "wrong", *b[2:]], c],
                      [a, b, [*c[:-1], dict(c[-1], release="stale")]],
                      [a, [*b[:-1], dict(b[-1], scope="other")], c]):
             with self.subTest(path=path), self.assertRaises(Rejected):

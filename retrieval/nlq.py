@@ -195,6 +195,60 @@ def names_label(tokens, label):
     return tokens[-1] == plural
 
 
+_LOCATION = {"in", "on", "under", "above", "below", "beside", "behind", "beneath",
+             "between", "inside", "outside", "near", "at", "into"}
+
+
+def _without_articles(tokens):
+    return [w for w in tokens if w not in {"a", "an", "the"}]
+
+
+def _location_support(tokens, rows):
+    """Match an ordered subject and predicate before an explicit location."""
+    need = _without_articles(tokens[1:])
+    if len([w for w in need if w not in FILLER]) < 2:
+        return []
+    # Keep the requested action. A location next to another verb is insufficient.
+    if need[0] in {"is", "are"}:
+        need = need[1:] + need[:1]
+    elif need[0] in {"do", "does", "should", "can"}:
+        need = need[1:]
+        if need[0] in {"i", "we", "you"}:
+            need = need[1:]
+
+    headings = {_heading_key(r): r for r in rows
+                if r["line"] == 1 and r.get("file", "").endswith(".md")
+                and re.match(r"#{1,6}[ \t]+\S", r["quote"]) and not r["quote"].endswith(".")}
+    matches = []
+    for row in rows:
+        quote = row["quote"]
+        line = _without_articles(words(quote))
+        if (not quote.endswith(".") or ":" in quote or quote.startswith("#")
+                or set(line) & {"not", "never", "without", "or", "instead", "except"}):
+            continue
+        place = next((i for i, w in enumerate(line) if w in _LOCATION), None)
+        if place is None or place + 1 >= len(line):
+            continue
+        prefix = line[:place]
+        if prefix == need:
+            matches.append([row])
+            continue
+        # Resolve just one explicit pronoun against the adjacent ATX heading.
+        # Both rows must be ranked, and confirm() will reopen both originals.
+        heading = headings.get(_heading_key(row))
+        if (not heading or heading["file"] != row["file"]
+                or heading["document"] != row["document"] or not _adjacent(heading, row)
+                or row["start"] != heading["end"] + row["line"] - 1):
+            continue
+        pronouns = [i for i, w in enumerate(prefix) if w in {"it", "them", "they"}]
+        if len(pronouns) == 1:
+            i, = pronouns
+            title = _without_articles(words(heading["quote"]))
+            if title and prefix[:i] + title + prefix[i + 1:] == need:
+                matches.append([heading, row])
+    return matches[0] if len(matches) == 1 else []
+
+
 def select_scoped(question, rows, chains, rules):
     """Only a complete visible chain can explain a redirected subject."""
     tokens = words(question)
@@ -217,6 +271,8 @@ def select_scoped(question, rows, chains, rules):
                     redirects.add(row["evidence_id"])
             elif sep:
                 candidates.append([row])
+            elif ":" not in row["quote"]:
+                prose.append(row)
     for path in candidates:
         label = path[0]["quote"].partition(": ")[0]
         if names_label(target, label):
@@ -230,21 +286,8 @@ def select_scoped(question, rows, chains, rules):
     if definitions:
         return next(iter(definitions.values())) if len(definitions) == 1 else []
 
-    # Preserve the adjacent-heading rule for instructions. A location
-    # question also needs an explicit location in the cited clause.
     if tokens[:1] == ["where"]:
-        need = [w for w in tokens[1:] if w not in FILLER]
-        if len(need) < 2:
-            return []
-        matches = []
-        for row in prose:
-            line = words(row["quote"])
-            if (row["quote"].endswith(".") and line[:1] == need[:1]
-                    and set(need) <= set(line)
-                    and set(line[1:-1]) & {"in", "on", "under", "above", "below", "beside",
-                                           "behind", "beneath", "between", "inside", "outside", "near", "at"}):
-                matches.append(row)
-        return matches if len(matches) == 1 else []
+        return _location_support(tokens, prose)
     return select(question, prose, [])
 
 

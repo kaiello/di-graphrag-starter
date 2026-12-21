@@ -24,7 +24,8 @@ PATHS = """
         SELECT kind,leave_node,ARRAY[enter_node,leave_node],jsonb_build_array(hop)
         FROM visible
         WHERE enter_node <> leave_node
-          AND ((kind='SEE_ALSO' AND label=ANY(%s::text[])) OR eid=ANY(%s::text[]))
+          AND kind='SEE_ALSO'
+          AND (label=ANY(%s::text[]) OR eid=ANY(%s::text[]))
         UNION ALL
         SELECT v.kind,v.leave_node,array_append(w.visited,v.leave_node),
                w.hops || jsonb_build_array(v.hop)
@@ -83,7 +84,7 @@ class Repository:
                 tail = tail_next
                 steps.append(kind)
                 rows.append(row)
-            pack.require(1 <= len(steps) <= 3 and
+            pack.require(2 <= len(steps) <= 3 and
                          steps == ["SEE_ALSO"] * (len(steps) - 1) + ["DEFINES"], "invalid path")
             if version == "1.4":
                 pack.require(len(rows) == 2 and rows[0]["revision_id"] == rows[1]["revision_id"],
