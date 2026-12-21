@@ -1,0 +1,133 @@
+[
+  {
+    "id": "dev-01",
+    "question": "What does the pearl gate mean?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 1,
+        "quote": "pearl gate: see granite arc."
+      },
+      {
+        "file": "middle.md",
+        "line": 1,
+        "quote": "granite arc: see rookie seat."
+      },
+      {
+        "file": "rules.md",
+        "line": 1,
+        "quote": "rookie seat: the place to the left of the dealer."
+      }
+    ]
+  },
+  {
+    "id": "dev-02",
+    "question": "What is an autumn kite?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 2,
+        "quote": "autumn kite: see birch loop."
+      },
+      {
+        "file": "middle.md",
+        "line": 2,
+        "quote": "birch loop: see trade tax."
+      },
+      {
+        "file": "rules.md",
+        "line": 2,
+        "quote": "trade tax: the extra bead paid for an exchange."
+      }
+    ]
+  },
+  {
+    "id": "dev-03",
+    "question": "How are cinder drums defined?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 3,
+        "quote": "cinder drum: see marble step."
+      },
+      {
+        "file": "middle.md",
+        "line": 3,
+        "quote": "marble step: see night reserve."
+      },
+      {
+        "file": "rules.md",
+        "line": 3,
+        "quote": "night reserve: a stack of tiles kept for the last round."
+      }
+    ]
+  },
+  {
+    "id": "dev-04",
+    "question": "What does violet lamp stand for?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 14,
+        "quote": "violet lamp: see trade pool."
+      },
+      {
+        "file": "rules.md",
+        "line": 14,
+        "quote": "trade pool: the shared supply of cards available for exchange."
+      }
+    ]
+  },
+  {
+    "id": "dev-05",
+    "question": "What is a garden gate?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "reference.md",
+        "line": 2,
+        "quote": "garden gate: the leftmost square of the starting row."
+      }
+    ]
+  },
+  {
+    "id": "dev-06",
+    "question": "Where should I place the first lantern?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "setup.md",
+        "line": 1,
+        "quote": "Place the first lantern in the center of the board."
+      }
+    ]
+  },
+  {
+    "id": "dev-07",
+    "question": "How many players can join the game?",
+    "role": "reader",
+    "support": []
+  },
+  {
+    "id": "dev-08",
+    "question": "What is the price of a pearl gate?",
+    "role": "reader",
+    "support": []
+  },
+  {
+    "id": "dev-09",
+    "question": "What does autumn kite refer to?",
+    "role": "limited",
+    "support": []
+  },
+  {
+    "id": "dev-10",
+    "question": "What is the trade pool?",
+    "role": "outsider",
+    "support": []
+  }
+]

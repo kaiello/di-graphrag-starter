@@ -1,0 +1,48 @@
+{
+  "version": "1.5",
+  "scope": "lantern-table",
+  "releases": {
+    "r1": [
+      {
+        "document": "nicknames",
+        "revision": "r1",
+        "file": "nicknames.md",
+        "format": "markdown",
+        "sha256": "9256a02f1f272e6e25ef2e06524ee31b8746c26d0c30ace061b3e872fdc6e49a",
+        "labels": []
+      },
+      {
+        "document": "middle",
+        "revision": "r1",
+        "file": "middle.md",
+        "format": "markdown",
+        "sha256": "bb081961a4384b1ec06431841b82507019d1fb8a4daebc747b354f7e90f6efdb",
+        "labels": []
+      },
+      {
+        "document": "rules",
+        "revision": "r1",
+        "file": "rules.md",
+        "format": "markdown",
+        "sha256": "71c9089e1230adb9652c42e01f0294ccd48d38e3083a5834c20b114ebd214810",
+        "labels": []
+      },
+      {
+        "document": "reference",
+        "revision": "r1",
+        "file": "reference.md",
+        "format": "markdown",
+        "sha256": "1cface931c03221a27ef50704242c00bd19cf90f7f439a9305beeb2a3220d159",
+        "labels": []
+      },
+      {
+        "document": "setup",
+        "revision": "r1",
+        "file": "setup.md",
+        "format": "markdown",
+        "sha256": "948ca0ff3ce5ab152369b72358338d1c98e7519df58e8c34b0fb7b5dba721d5d",
+        "labels": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "version": "1.5",
+  "releases": {
+    "r1": {
+      "reader": [
+        "*"
+      ],
+      "limited": {
+        "classes": [
+          "*"
+        ],
+        "exclude_documents": [
+          "middle"
+        ]
+      },
+      "outsider": []
+    }
+  }
+}

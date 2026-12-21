@@ -1,0 +1,12 @@
+{
+  "conformance/lantern/dev.json": "484f644f0165655d86d02abbb2f2811536b6a70b1ddedb27d305e8ad3cfee59a",
+  "conformance/lantern/held.json": "f0288375a034a80ede627e2169eb3de0d822e795ccf3ed98fa1ffa4abef61aa0",
+  "examples/lantern/grants.json": "408d518628c4fb0c832bf6ee9e3e547b1affa971e74a547f84559e2f4eca25c4",
+  "examples/lantern/manifest.json": "d3edb41087bd3baa92e2c094abd1d5166a798de18d8da1cb7663ea52da46d804",
+  "examples/lantern/mapping.json": "8e2bf1e2858842afc1b70ffb16d5bc8e70f12d4fbbe1b4fe9430fbd1a324df0d",
+  "examples/lantern/sources/middle.md": "bb081961a4384b1ec06431841b82507019d1fb8a4daebc747b354f7e90f6efdb",
+  "examples/lantern/sources/nicknames.md": "9256a02f1f272e6e25ef2e06524ee31b8746c26d0c30ace061b3e872fdc6e49a",
+  "examples/lantern/sources/reference.md": "1cface931c03221a27ef50704242c00bd19cf90f7f439a9305beeb2a3220d159",
+  "examples/lantern/sources/rules.md": "71c9089e1230adb9652c42e01f0294ccd48d38e3083a5834c20b114ebd214810",
+  "examples/lantern/sources/setup.md": "948ca0ff3ce5ab152369b72358338d1c98e7519df58e8c34b0fb7b5dba721d5d"
+}

@@ -1,0 +1,13 @@
+granite arc: see rookie seat.
+birch loop: see trade tax.
+marble step: see night reserve.
+ivory rail: see empty turn.
+canvas hook: see score shelf.
+brass river: see hand limit.
+glass arch: see bonus draw.
+linen trail: see opening bid.
+tallow wheel: see debt token.
+velvet path: see relay move.
+slate hill: see final count.
+clay window: see wild tile.
+chalk bridge: see tie breaker.
