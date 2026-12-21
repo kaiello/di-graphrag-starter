@@ -56,17 +56,19 @@ class Repository:
 
 
 def main():
-    import psycopg
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("action", choices=["ask", "search", "source"])
     cli.add_argument("text")
     cli.add_argument("--expect")
-    cli.add_argument("--generation", type=int)
+    cli.add_argument("--generation", type=pack.generation)
     cli.add_argument("--no-graph", action="store_true")
     args = cli.parse_args()
-    repo = Repository()
-    if args.action == "source" and not (args.expect and args.generation):
+    if args.action == "source" and (not args.expect or args.generation is None):
         cli.error("source requires --expect and --generation")
+    if args.generation == 0:
+        cli.error("--generation must identify a published generation")
+    import psycopg
+    repo = Repository()
     try:
         with psycopg.connect(autocommit=True) as c:
             if args.action == "source":

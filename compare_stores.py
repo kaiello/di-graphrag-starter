@@ -137,19 +137,37 @@ def inspect_store(receipt):
     return identities, dict(counts)
 
 
+def image_ids(receipt):
+    require(isinstance(receipt, dict), "invalid receipt")
+    images = receipt.get("images")
+    require(isinstance(images, dict) and set(images) == {"pipeline", "query", "db"},
+            "unexpected image roles")
+    ids = {}
+    for role, image in images.items():
+        require(isinstance(image, dict) and token(image.get("id")) and
+                re.fullmatch("[0-9a-f]{64}", image["id"]), f"invalid {role} image ID")
+        require((image.get("os"), image.get("arch")) == ("linux", "amd64"),
+                f"unsupported {role} platform")
+        # OCI recompression can change the local manifest digest. Retain it
+        # as required provenance and compare the configuration IDs instead.
+        require(token(image.get("digest")) and re.fullmatch("sha256:[0-9a-f]{64}", image["digest"]),
+                f"invalid {role} manifest digest")
+        ids[role] = image["id"]
+    require(ids["pipeline"] != ids["query"], "expected separate app images")
+    return ids
+
+
 def compare(left, right):
-    images = left["images"]
-    require(images == right["images"], "image details differ")
-    for name in ("pipeline", "query", "db"):
-        require(all(token(images[name][k]) for k in ("id", "digest", "arch")),
-                f"incomplete {name} image")
-    require(images["pipeline"]["id"] != images["query"]["id"], "expected separate app images")
-    require(images["pipeline"]["arch"] == images["query"]["arch"], "app architectures differ")
+    images, other = image_ids(left), image_ids(right)
+    for role in images:
+        require(images[role] == other[role], f"{role} image identity differs")
     require(left["project"] != right["project"], "same project")
     first, a = inspect_store(left)
     second, b = inspect_store(right)
     require(first["profile"] == second["profile"], "different embedding profiles")
-    for key in sorted(first.keys() - {"profile"}):
+    # Filenames constrain lineage within a pack only. Raw bytes and all
+    # semantic identities must still be disjoint across the two stores.
+    for key in sorted(first.keys() - {"profile", "file"}):
         require(first[key].isdisjoint(second[key]), f"shared {key} identity")
     return {"status": "ok", "stores": [a, b]}
 

@@ -1,12 +1,18 @@
 # Self-serve terminal GraphRAG starter · v1.4
 
+Runtime v1.4.2 keeps the v1.4 pack and stage versions. See the
+[patch receipt](starter-receipt-v1.4.2.md) for the current images.
+
 Local acceptance contract. Preserve the [v1.3 Mica baseline](run-nlq-v1.3.md).
 Each pack must run by itself on a new project, empty storage and a dedicated
 database. No other pack, expected answers or evaluation code may enter the
 image build context or worker mounts. Compare the two independent receipts
 only after both runs. Require exact identities, typed endpoints, model pairs
-and zero cross-project corpus overlap. Local image IDs suffice for engineering
-replay. Publication and an independent team's clean run remain separate gates.
+and zero cross-project corpus overlap. Different teams may use the same
+local filename. Original digests and semantic IDs must remain disjoint.
+Compare every running image by configuration ID and platform and retain
+the manifest digests as transport provenance. Publication and an
+independent team's clean run remain separate gates.
 
 ## Team handoff
 
@@ -41,12 +47,16 @@ lowercase letter and use up to 63 lowercase letters, digits and hyphens.
   exactly. Under `sources/` use flat lowercase filenames with letters,
   numbers, underscores and hyphens plus `.md` or `.pdf`. The full inventory
   must equal the union of the declared filenames before parsing.
-- Use `markdown` with `[]` for UTF-8 Markdown. Use `pdf` with one entry per
-  physical page in order. Use null when no label is printed. A declared
+- Use UTF-8 without a BOM or NUL for JSON and Markdown. Malformed text
+  and duplicate JSON keys fail closed. Use `markdown` with `[]` for Markdown.
+  Use `pdf` with one entry per physical page in order. Use null when no
+  label is printed. A declared
   label must match the only explicit `Page TOKEN` line on that page.
   The token contains ASCII letters, digits or hyphens. A full label-shaped
   line with different case or spacing fails validation. Longer prose such
   as `Page breaks are ignored.` retains its original place in the text.
+  Check every normalized LF line within multiline Docling cells. Unsupported
+  standalone labels such as `Page A/1` or `Page 1 of 2` fail validation.
   Native text only. Unsupported layouts, scanned pages, tables and OCR
   are outside the handoff.
 - [mapping.json](../examples/briar/mapping.json) assigns exactly one
@@ -77,6 +87,24 @@ v0.1 identifier function with kinds `term` and `edge` over revision ID and
 token key, or kind and endpoint IDs respectively. The release partitions
 all rows. Read [the runnable steps](run-starter-v1.4.md) for the operator
 boundary and limitations.
+
+### PDF labels
+
+Declare every printed label in physical order. Only one exact `Page TOKEN`
+line is valid on a labeled page. Detection examines normalized lines and
+preserves the full source text and offsets. A word declared anywhere in
+the PDF is reserved case-insensitively, so a misplaced `Page Delta`
+fails even on an otherwise unnumbered page.
+
+For an undeclared single word after `Page` or `Page:`, accept a heading
+or prose when it has at least two ASCII letters, lower or initial-capital
+case and optionally one final period. Examples include `Page Layout`,
+`Page notes.` and `page: verso.`. Reserve Roman numerals and the
+[listed English number words](../portable/pack.py). Reject undeclared
+codes, numeric forms and stand-alone pagination including `Page One`,
+`Page A/1` and `Page 1 of 2`. This grammar cannot infer the intent of an
+undeclared alphabetic heading or recognize arbitrary pagination layouts.
+Inspect the originals when authoring the manifest. Exclude ambiguous layouts.
 
 ## Four independently runnable stages
 
@@ -139,9 +167,18 @@ set at the same release generation and verify the original bytes, locator
 and verbatim quote. Reject stale, contradictory or unsupported evidence.
 Keep operational failures distinct from a normal abstention.
 
+A read may pin a published generation in the range 1 through 2^63−1.
+Source lookup requires both the release and generation. Writers can also
+compare against 0 before first publication. The selector may use a first-line
+Markdown heading with one empty line before the instruction. Both spans
+must be eligible and reopened under the same pin. Require matching scope,
+release, revision and source unit, with exactly two LF characters between
+spans. A filtered intervening instruction cannot count as a blank line.
+
 ## Local acceptance gate
 
-A second team starts from an empty database using the published image digests.
+A second team starts from an empty database using the approved Linux
+amd64 pair and verifies both running configuration IDs.
 It supplies a different synthetic text corpus with two revisions, its own
 manifest, mapping and access configuration, without changing either image
 or editing Python or SQL. Record the image and input digests, exact commands,

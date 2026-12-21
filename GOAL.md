@@ -7,14 +7,17 @@ authorized corpus, inspect passages and get source-grounded answers to some
 questions. When the evidence is insufficient, conflicting, stale or withheld,
 the application should abstain. No frontend is planned.
 
-**Next review.** The [local v1.4 implementation](specs/run-starter-v1.4.md)
-includes an isolated engineering replay. Ask a separate team to run unchanged
-images without coaching on a different synthetic corpus with two revisions.
+**Next review.** Start at [the README](README.md). The local implementation
+includes a [rehearsal](docs/acceptance.md#engineering-rehearsal). Have a separate
+team follow the [acceptance guide](docs/acceptance.md) without coaching,
+using an unrelated two-revision corpus. Record whether they rebuilt from
+source or verified the exact reviewed image IDs.
 Review portability, isolation, promotion, rollback and exact evidence
 separately from paraphrase quality. The earlier Mica holdout yielded
 only 2 exact answers among 11 supported questions.
 
 DI owns the versioned contract, reference images and conformance tests.
+ATOM handles approved distribution if designated.
 Delivery teams own their documents, mappings, access configuration and
 expected answers.
 

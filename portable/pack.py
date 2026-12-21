@@ -29,8 +29,34 @@ def read(path):
     return path.read_bytes()
 
 
+def utf8(raw):
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise Rejected("invalid UTF-8") from exc
+    require(not text.startswith("\ufeff"), "UTF-8 BOM")
+    require("\0" not in text, "NUL in text")
+    return text
+
+
 def decode(raw):
-    return json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    def invalid_constant(_):
+        # Python accepts NaN and Infinity by default, but neither is JSON.
+        raise Rejected("invalid JSON")
+
+    text = utf8(raw)
+    try:
+        return json.loads(text, object_pairs_hook=unique, parse_constant=invalid_constant)
+    except Rejected:
+        raise
+    except (ValueError, RecursionError) as exc:
+        raise Rejected("invalid JSON") from exc
+
+
+def generation(value):
+    """Accept decimal PostgreSQL bigint pins. Zero is the unpublished state."""
+    require(re.fullmatch("[0-9]{1,19}", value) and int(value) < 2**63, "invalid generation")
+    return int(value)
 
 
 def exact(obj, keys):
@@ -65,13 +91,15 @@ def config(root=TEAM):
             exact(item, "document revision file format sha256 labels")
             doc, rev = key(item["document"]), key(item["revision"])
             name, labels = item["file"], item["labels"]
-            require(doc not in seen and re.fullmatch("[0-9a-f]{64}", item["sha256"]),
+            require(doc not in seen and isinstance(item["sha256"], str)
+                    and re.fullmatch("[0-9a-f]{64}", item["sha256"]),
                     "ambiguous document or digest")
-            require(re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,90}\.(pdf|md)", name)
+            require(isinstance(name, str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,90}\.(pdf|md)", name)
                     and isinstance(labels, list), "invalid source")
             if name.endswith(".pdf"):
                 require(item["format"] == "pdf" and labels and all(
-                    x is None or re.fullmatch(r"[A-Za-z0-9-]+", x) for x in labels), "PDF labels")
+                    x is None or (isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9-]+", x))
+                    for x in labels), "PDF labels")
             else:
                 require(item["format"] == "markdown" and not labels, "Markdown format")
             require(files.setdefault(name, item) == item and revisions.setdefault(
@@ -80,9 +108,10 @@ def config(root=TEAM):
             documents.add(doc)
         require(isinstance(access[rel], dict) and access[rel].keys() == ROLES, "invalid roles")
         for values in access[rel].values():
-            require(isinstance(values, list) and (values == ["*"] or
-                    set(values) <= CLASSES and len(set(values)) == len(values)), "invalid grant")
-    require(rules.keys() == documents and set(rules.values()) <= {"glossary", "prose"},
+            require(isinstance(values, list) and all(isinstance(v, str) for v in values)
+                    and (values == ["*"] or
+                         set(values) <= CLASSES and len(set(values)) == len(values)), "invalid grant")
+    require(rules.keys() == documents and all(v in ("glossary", "prose") for v in rules.values()),
             "unknown or missing mapping")
     return {"scope": scope, "files": files, "releases": releases, "rules": rules,
             "access": access, "inputs": {k: digest(v) for k, v in raw.items()}}
@@ -94,19 +123,47 @@ def original(root, item):
     return raw
 
 
+# Reserve number words as well as digits and Roman numerals. A title
+# such as "Page Summary" is otherwise indistinguishable from an alphabetic
+# label. An explicit declaration anywhere in this PDF takes precedence.
+NUMBER_WORDS = set("""
+    zero one two three four five six seven eight nine ten eleven twelve thirteen
+    fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty
+    sixty seventy eighty ninety hundred thousand
+""".split())
+
+
+def label_candidate(line, declared):
+    match = re.fullmatch(r"(?i)\s*page(?:\s*:\s*|\s+)(\S+)"
+                         r"(\s+(?:of\s+\S+|of\d+|[/-]\s*\S+)|(?<=[/-])\s+\S+)?\s*", line)
+    if not match:
+        return False
+    token, suffix = match.groups()
+    word = token.removesuffix(".").casefold()
+    # Only exempt an ordinary lower/title-case word, optionally ending
+    # in a period. Keep codes, punctuation and pagination fail-closed.
+    return (suffix is not None or word in declared or word in NUMBER_WORDS
+            or re.fullmatch(r"[ivxlcdm]+", word) is not None
+            or re.fullmatch(r"[A-Za-z][a-z]+\.?", token) is None)
+
+
 def units(item, raw):
     if item["format"] == "markdown":
-        yield None, None, normalize(raw.decode("utf-8"))
+        yield None, None, normalize(utf8(raw))
         return
     labels = item["labels"]
-    for page, lines in native_pages(raw, len(labels)):
+    declared = {label.casefold() for label in labels if label is not None}
+    for page, cells in native_pages(raw, len(labels)):
         label = labels[page - 1]
-        # Recognize whole candidates, including mis-cased or padded labels,
-        # but require the exact declared spelling and leave the text intact.
-        printed = [s for s in lines if re.fullmatch(r"\s*(?i:Page)\s+[A-Za-z0-9-]+\s*", s)]
+        # A Docling cell can span several lines. Check exactly the lines
+        # that source_unit will cite, including CRLF and lone CR boundaries.
+        text = normalize("\n".join(cells))
+        require("\0" not in text and "\ufeff" not in text, "invalid page text")
+        lines = text.split("\n")
+        printed = [s for s in lines if label_candidate(s, declared)]
         require(printed == ([] if label is None else ["Page " + label]), "printed label")
         require(any(s.strip() and s not in printed for s in lines), "no native text")
-        yield page, label, normalize("\n".join(lines))
+        yield page, label, text
 
 
 def extract(cfg, rel, item, raw):
@@ -138,7 +195,9 @@ def project(cfg, rel, root=TEAM):
 def verify(cfg, pin, row, root=TEAM):
     scope, rel, _ = pin
     require(scope == cfg["scope"], "scope mismatch")
-    item, = [f for f in cfg["releases"][rel] if f["file"] == row["file"]]
+    require(row["release"] == rel and rel in cfg["releases"], "release mismatch")
+    item = cfg["files"].get(row["file"])
+    require(item in cfg["releases"][rel], "source outside release")
     matches = [x for x in extract(cfg, rel, item, original(root, item))
                if x["evidence_id"] == row["evidence_id"]]
     require(canonical(matches) == canonical([row]), "source mismatch")

@@ -80,7 +80,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("action", choices=["ingest", "graph", "embed", "load", "promote", "status"])
     cli.add_argument("release", nargs="?")
-    cli.add_argument("--generation", type=int)
+    cli.add_argument("--generation", type=pack.generation)
     args = cli.parse_args()
     if args.action in ("load", "promote") and args.generation is None:
         cli.error("expected generation required")
