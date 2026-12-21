@@ -7,6 +7,13 @@ authorized corpus, inspect passages and get source-grounded answers to some
 questions. When the evidence is insufficient, conflicting, stale or withheld,
 the application should abstain. No frontend is planned.
 
+**Measure the graph's contribution.** For [v1.5](specs/graph-v1.5.md),
+allow at most three verified claims across documents in one release. Compare
+the same ranked hits with no traversal, literal redirects and hit-seeded
+traversal. Report complete support separately from exact answers. The
+[internal Lantern run](specs/graph-receipt-v1.5.md) recovered all 21 held
+support sets but answered only 16. A fresh independent trial remains open.
+
 **Next review.** Start at [the README](README.md). The local implementation
 includes a [rehearsal](docs/acceptance.md#engineering-rehearsal). Have a separate
 team follow the [acceptance guide](docs/acceptance.md) without coaching,

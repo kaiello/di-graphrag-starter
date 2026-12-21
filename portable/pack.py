@@ -8,6 +8,8 @@ from di_text import (BASIS, Rejected, canonical, digest, identifier, native_page
 from retrieval.nlq import phrase
 
 VERSION = "1.4"
+SCOPED_VERSION = "1.5"
+MAX_CLAIMS = 3
 TEAM = Path("/pack")
 ROLES = {"reader", "limited", "outsider"}
 CLASSES = {"prose", "SEE_ALSO", "DEFINES", "context"}
@@ -77,7 +79,9 @@ def config(root=TEAM):
     exact(manifest, "version scope releases")
     exact(mapping, "version documents")
     exact(grants, "version releases")
-    require(all(d["version"] == VERSION for d in (manifest, mapping, grants)), "pack version")
+    version = manifest["version"]
+    require(version in (VERSION, SCOPED_VERSION)
+            and version == mapping["version"] == grants["version"], "pack version")
     scope = identifier("scope", key(manifest["scope"]))
     releases, rules, access = manifest["releases"], mapping["documents"], grants["releases"]
     require(isinstance(releases, dict) and releases and isinstance(access, dict)
@@ -108,12 +112,20 @@ def config(root=TEAM):
             documents.add(doc)
         require(isinstance(access[rel], dict) and access[rel].keys() == ROLES, "invalid roles")
         for values in access[rel].values():
+            if version == SCOPED_VERSION and isinstance(values, dict):
+                exact(values, "classes exclude_documents")
+                excluded = values["exclude_documents"]
+                require(isinstance(excluded, list) and all(isinstance(d, str) for d in excluded)
+                        and set(excluded) <= seen and len(set(excluded)) == len(excluded),
+                        "invalid excluded documents")
+                values = values["classes"]
             require(isinstance(values, list) and all(isinstance(v, str) for v in values)
                     and (values == ["*"] or
                          set(values) <= CLASSES and len(set(values)) == len(values)), "invalid grant")
     require(rules.keys() == documents and all(v in ("glossary", "prose") for v in rules.values()),
             "unknown or missing mapping")
-    return {"scope": scope, "files": files, "releases": releases, "rules": rules,
+    return {"version": version, "scope": scope, "files": files,
+            "releases": releases, "rules": rules,
             "access": access, "inputs": {k: digest(v) for k, v in raw.items()}}
 
 
@@ -204,11 +216,15 @@ def verify(cfg, pin, row, root=TEAM):
     return row
 
 
-def term(row, name):
-    return identifier("term", row["revision_id"], phrase(name).strip())
+def term(row, name, version=VERSION):
+    label = phrase(name).strip()
+    if version == SCOPED_VERSION:
+        return identifier("term", row["scope"], row["release"], label)
+    require(version == VERSION, "pack version")
+    return identifier("term", row["revision_id"], label)
 
 
-def links(row, rule):
+def links(row, rule, version=VERSION):
     if rule == "prose":
         return "prose", None
     quote = row["quote"]
@@ -223,12 +239,36 @@ def links(row, rule):
         target = body[4:]
         require(body.startswith("see ") and ":" not in target and target == target.strip()
                 and phrase(target).strip(), "invalid reference")
-        return "SEE_ALSO", (term(row, label), term(row, target))
-    return "DEFINES", (row["passage_id"], term(row, label))
+        return "SEE_ALSO", (term(row, label, version), term(row, target, version))
+    return "DEFINES", (row["passage_id"], term(row, label, version))
+
+
+def check_redirects(redirects, definitions, version):
+    # Each label is unique. Every walk must terminate at a definition,
+    # leaving one claim in the budget for that final edge.
+    if version == VERSION:
+        require(set(redirects.values()) <= definitions, "unresolved or cross-revision term")
+        return
+    for start in redirects:
+        node, visited = start, set()
+        while node in redirects:
+            require(node not in visited, "redirect cycle")
+            visited.add(node)
+            require(len(visited) < MAX_CLAIMS, "redirect depth")
+            node = redirects[node]
+        require(node in definitions, "unresolved term")
 
 
 def graph(cfg, projection):
-    edges, permits, labels, targets, refs = [], [], set(), set(), set()
+    version = cfg.get("version", VERSION)
+    rel = projection["release"]
+    edges, permits, labels, definitions, redirects = [], [], set(), set(), {}
+    if version == SCOPED_VERSION:
+        require(rel in cfg["releases"] and projection["scope"] == cfg["scope"], "foreign release")
+        revisions = {}
+        for item in cfg["releases"][rel]:
+            doc_id = identifier("document", cfg["scope"], item["document"])
+            revisions[item["document"]] = identifier("revision", doc_id, item["sha256"])
 
     def add(kind, src, dst):
         edge = identifier("edge", kind, src, dst)
@@ -236,19 +276,28 @@ def graph(cfg, projection):
         return edge
 
     for row in projection["rows"]:
+        doc = row["document"]
+        if version == SCOPED_VERSION:
+            require(row["scope"] == cfg["scope"] and row["release"] == rel
+                    and doc in revisions and row["revision_id"] == revisions[doc], "foreign revision")
         eid = row["evidence_id"]
         add("HAS_PASSAGE", row["revision_id"], row["passage_id"])
-        kind, ends = links(row, cfg["rules"][row["document"]])
+        kind, ends = links(row, cfg["rules"][doc], version)
         if ends:
             label = phrase(row["quote"].split(":")[0])
             require(label not in labels, "ambiguous term")
             labels.add(label)
-            (targets if kind == "DEFINES" else refs).add(ends[1])
+            if kind == "DEFINES":
+                definitions.add(ends[1])
+            else:
+                redirects[ends[0]] = ends[1]
             add("SUPPORTED_BY", add(kind, *ends), eid)
-        for role, allow in cfg["access"][projection["release"]].items():
+        for role, allow in cfg["access"][rel].items():
+            if isinstance(allow, dict):
+                if doc in allow["exclude_documents"]:
+                    continue
+                allow = allow["classes"]
             if "*" in allow or kind in allow:
                 permits.append([role, eid])
-    # A unique label can only redirect or define. Requiring every target
-    # to define rules out loops and cycles. Revisit before allowing chains.
-    require(refs <= targets, "unresolved or cross-revision term")
+    check_redirects(redirects, definitions, version)
     return {"edges": sorted(edges), "permits": sorted(permits)}

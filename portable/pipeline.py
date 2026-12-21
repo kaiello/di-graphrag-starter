@@ -10,8 +10,8 @@ from . import model, pack
 WORK = Path("/work")
 
 
-def envelope(stage, payload, parent):
-    body = {"version": pack.VERSION, "kind": stage, "parent": parent, "payload": payload}
+def envelope(stage, payload, parent, version=pack.VERSION):
+    body = {"version": version, "kind": stage, "parent": parent, "payload": payload}
     return {**body, "sha256": digest(canonical(body))}
 
 
@@ -52,7 +52,8 @@ def execute(action, rel, generation, root=pack.TEAM, work=WORK):
     pack.require(pack.key(rel) in cfg["releases"], "unknown release")
     folder = stage_folder(work, rel, create=action == "ingest")
     projection = pack.project(cfg, rel, root)
-    source = envelope("ingest", projection, None)
+    version = cfg["version"]
+    source = envelope("ingest", projection, None, version)
     stages = {"ingest": source}
     # Re-derive the projection even for retries. A self-signed artifact isn't
     # authority to invent a quote, move an endpoint or change an access grant.
@@ -60,17 +61,17 @@ def execute(action, rel, generation, root=pack.TEAM, work=WORK):
         check(folder / "ingest.json", source)
     if action in ("graph", "load", "promote"):
         graph = pack.graph(cfg, projection)
-        stages["graph"] = envelope("graph", graph, source["sha256"])
+        stages["graph"] = envelope("graph", graph, source["sha256"], version)
     if action in ("embed", "load", "promote"):
         embeddings = model.embed(projection)
-        stages["embed"] = envelope("embed", embeddings, source["sha256"])
+        stages["embed"] = envelope("embed", embeddings, source["sha256"], version)
     if action in stages:
         save(folder / (action + ".json"), stages[action])
         return {"stage": action, "release": rel, "digest": stages[action]["sha256"]}
     for name in ("graph", "embed"):
         check(folder / (name + ".json"), stages[name])
     from .load import apply, SCHEMA
-    provenance = {"version": pack.VERSION, "inputs": cfg["inputs"],
+    provenance = {"version": version, "inputs": cfg["inputs"],
                   "schema": digest(SCHEMA), "profile": model.PROFILE,
                   "artifacts": {k: v["sha256"] for k, v in stages.items()}}
     return apply(action, rel, generation, projection, graph, embeddings["vectors"], provenance)

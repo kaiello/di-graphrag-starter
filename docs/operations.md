@@ -13,9 +13,11 @@ provider. The launcher requires Podman. Use
 PowerShell 7.3+ for the shell examples. On Windows, start your configured
 Podman machine before `podman version`. On a Linux host validate file
 permissions, SELinux policy and peer UID mapping before accepting a run.
-See [the Fedora rehearsal](../specs/native-linux-v1.4.2.md) for a cold online
-build and the exact guest storage and SELinux checks. With
-a POSIX shell use `export DI_STARTER_TAG=source142`, `python3.12` and
+The [Fedora v1.4.2 rehearsal](../specs/native-linux-v1.4.2.md) passed a
+cold online build and transfer to an independent store under enforcing
+SELinux. Those image IDs and checks apply only to that v1.4.2 pair.
+For a v1.5 source build in a POSIX shell use an unused local tag such as
+`export DI_STARTER_TAG=source150`, `python3.12` and
 `.venv/bin/python`. The remaining plain `starter.py` invocations take the
 same arguments. The PowerShell pack and transfer examples need PowerShell.
 
@@ -58,12 +60,18 @@ before testing an unpublished database.
 | Host and Podman administrative access | Named `di14briarlab142_pg_data` and `di14briarlab142_pg_socket` volumes |
 
 `DI_STARTER_TAG` selects both app tags for build, inspection, init and
-conformance. The runtime default is `1.4.2`. Use an unused source tag
-such as `source142` if the default is taken. Reserve `handoff142` for the
-private import example. Set it again in new
+conformance. The source default is `1.5.0-review1`. Preserve the original
+`1.5.0` pair. Use `source150` only if that local tag is unused.
+Reserve `handoff142` for the
+private v1.4.2 import in the matching v1.4.2 checkout. Set it again in new
 shells. Reusing a tag may move it. Existing projects use their recorded
 container IDs in `services.json`. Keep the checkout and bind mounts in place
 even when stopped. Use the matching checkout for earlier projects.
+
+**Schema boundary.** v1.5 adds a forward edge index. Use a fresh project
+even for a compatible 1.4 pack. Preserve old projects with their original
+checkout and images. A migration checksum mismatch is a stop condition.
+See the [v1.5 runbook](../specs/run-graph-v1.5.md).
 
 ### Linux file access
 

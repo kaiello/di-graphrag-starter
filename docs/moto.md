@@ -7,6 +7,12 @@ synthetic Briar manual and after rollback. It also checks a Markdown
 procedure. The existing CLI and v1.4.2 images remain filesystem-only.
 Use this host rehearsal to check the additional version binding.
 
+Use the [v1.4.2 checkout](https://github.com/kaiello/di-graphrag-starter/tree/75ecab1e1c84d5a660bb7111128dd5d76f02968f)
+for the historical tags and Fedora receipt. For a v1.5 regression use
+the [matching build](../specs/run-graph-v1.5.md#fresh-project), keep its
+tag selected in place of the examples below and choose a fresh project.
+The Fedora transfer covers only the v1.4.2 images built on guest A.
+
 ## Before you run
 
 Use a trusted checkout, 64-bit Python 3.12, Podman with a Linux amd64

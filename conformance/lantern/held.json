@@ -1,0 +1,428 @@
+[
+  {
+    "id": "held-01",
+    "question": "What does silver fox mean?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 4,
+        "quote": "silver fox: see ivory rail."
+      },
+      {
+        "file": "middle.md",
+        "line": 4,
+        "quote": "ivory rail: see empty turn."
+      },
+      {
+        "file": "rules.md",
+        "line": 4,
+        "quote": "empty turn: a move in which a player draws nothing."
+      }
+    ]
+  },
+  {
+    "id": "held-02",
+    "question": "What is a moon basket?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 5,
+        "quote": "moon basket: see canvas hook."
+      },
+      {
+        "file": "middle.md",
+        "line": 5,
+        "quote": "canvas hook: see score shelf."
+      },
+      {
+        "file": "rules.md",
+        "line": 5,
+        "quote": "score shelf: the top row of the tally board."
+      }
+    ]
+  },
+  {
+    "id": "held-03",
+    "question": "Define willow crown.",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 6,
+        "quote": "willow crown: see brass river."
+      },
+      {
+        "file": "middle.md",
+        "line": 6,
+        "quote": "brass river: see hand limit."
+      },
+      {
+        "file": "rules.md",
+        "line": 6,
+        "quote": "hand limit: the most cards a player may hold at once."
+      }
+    ]
+  },
+  {
+    "id": "held-04",
+    "question": "What does the term amber sail refer to?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 7,
+        "quote": "amber sail: see glass arch."
+      },
+      {
+        "file": "middle.md",
+        "line": 7,
+        "quote": "glass arch: see bonus draw."
+      },
+      {
+        "file": "rules.md",
+        "line": 7,
+        "quote": "bonus draw: an extra tile taken after completing a ring."
+      }
+    ]
+  },
+  {
+    "id": "held-05",
+    "question": "How is winter bell defined?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 8,
+        "quote": "winter bell: see linen trail."
+      },
+      {
+        "file": "middle.md",
+        "line": 8,
+        "quote": "linen trail: see opening bid."
+      },
+      {
+        "file": "rules.md",
+        "line": 8,
+        "quote": "opening bid: the first offer of beads in a round."
+      }
+    ]
+  },
+  {
+    "id": "held-06",
+    "question": "What do coral beads represent?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 9,
+        "quote": "coral bead: see tallow wheel."
+      },
+      {
+        "file": "middle.md",
+        "line": 9,
+        "quote": "tallow wheel: see debt token."
+      },
+      {
+        "file": "rules.md",
+        "line": 9,
+        "quote": "debt token: a marker for an unpaid fee."
+      }
+    ]
+  },
+  {
+    "id": "held-07",
+    "question": "What are paper cranes?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 10,
+        "quote": "paper crane: see velvet path."
+      },
+      {
+        "file": "middle.md",
+        "line": 10,
+        "quote": "velvet path: see relay move."
+      },
+      {
+        "file": "rules.md",
+        "line": 10,
+        "quote": "relay move: a pass of one card to the next player."
+      }
+    ]
+  },
+  {
+    "id": "held-08",
+    "question": "What does hollow reed stand for?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 11,
+        "quote": "hollow reed: see slate hill."
+      },
+      {
+        "file": "middle.md",
+        "line": 11,
+        "quote": "slate hill: see final count."
+      },
+      {
+        "file": "rules.md",
+        "line": 11,
+        "quote": "final count: the sum of points after all hands are revealed."
+      }
+    ]
+  },
+  {
+    "id": "held-09",
+    "question": "What is the meaning of golden leaves?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 12,
+        "quote": "golden leaf: see clay window."
+      },
+      {
+        "file": "middle.md",
+        "line": 12,
+        "quote": "clay window: see wild tile."
+      },
+      {
+        "file": "rules.md",
+        "line": 12,
+        "quote": "wild tile: a piece that can stand for any suit."
+      }
+    ]
+  },
+  {
+    "id": "held-10",
+    "question": "In this game what does a drum made of cedar signify?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 13,
+        "quote": "cedar drum: see chalk bridge."
+      },
+      {
+        "file": "middle.md",
+        "line": 13,
+        "quote": "chalk bridge: see tie breaker."
+      },
+      {
+        "file": "rules.md",
+        "line": 13,
+        "quote": "tie breaker: a single die roll used to settle equal scores."
+      }
+    ]
+  },
+  {
+    "id": "held-11",
+    "question": "What is a ribbon star?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 15,
+        "quote": "ribbon star: see lead player."
+      },
+      {
+        "file": "rules.md",
+        "line": 15,
+        "quote": "lead player: the person who starts the round."
+      }
+    ]
+  },
+  {
+    "id": "held-12",
+    "question": "What does honey jar mean?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 16,
+        "quote": "honey jar: see discard tray."
+      },
+      {
+        "file": "rules.md",
+        "line": 16,
+        "quote": "discard tray: the box for spent tiles."
+      }
+    ]
+  },
+  {
+    "id": "held-13",
+    "question": "Define moss carpet.",
+    "role": "limited",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 17,
+        "quote": "moss carpet: see draw pile."
+      },
+      {
+        "file": "rules.md",
+        "line": 17,
+        "quote": "draw pile: the face down stack of unused cards."
+      }
+    ]
+  },
+  {
+    "id": "held-14",
+    "question": "What do copper roses stand for?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "nicknames.md",
+        "line": 18,
+        "quote": "copper rose: see pair bonus."
+      },
+      {
+        "file": "rules.md",
+        "line": 18,
+        "quote": "pair bonus: two points for matching a tile with its twin."
+      }
+    ]
+  },
+  {
+    "id": "held-15",
+    "question": "What is a fruit basket?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "reference.md",
+        "line": 6,
+        "quote": "fruit basket: the bowl for unclaimed beads."
+      }
+    ]
+  },
+  {
+    "id": "held-16",
+    "question": "What is the round marker?",
+    "role": "limited",
+    "support": [
+      {
+        "file": "reference.md",
+        "line": 25,
+        "quote": "round marker: a peg showing how many rounds remain."
+      }
+    ]
+  },
+  {
+    "id": "held-17",
+    "question": "How many points is a silver token worth?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "reference.md",
+        "line": 4,
+        "quote": "silver token: a counter worth five points."
+      }
+    ]
+  },
+  {
+    "id": "held-18",
+    "question": "Where should I store the spare pegs?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "setup.md",
+        "line": 3,
+        "quote": "Store the spare pegs in the cloth pouch."
+      }
+    ]
+  },
+  {
+    "id": "held-19",
+    "question": "When do I shuffle the animal cards?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "setup.md",
+        "line": 2,
+        "quote": "Shuffle the animal cards before dealing."
+      }
+    ]
+  },
+  {
+    "id": "held-20",
+    "question": "Where do the counters without numbers go?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "setup.md",
+        "line": 5,
+        "quote": "Put the blank counters under the scoring board."
+      }
+    ]
+  },
+  {
+    "id": "held-21",
+    "question": "Who gets the wooden stars after each round?",
+    "role": "reader",
+    "support": [
+      {
+        "file": "setup.md",
+        "line": 6,
+        "quote": "Return the wooden stars to the dealer after each round."
+      }
+    ]
+  },
+  {
+    "id": "held-22",
+    "question": "How many green dice come with the game?",
+    "role": "reader",
+    "support": []
+  },
+  {
+    "id": "held-23",
+    "question": "What does silver fox cost?",
+    "role": "reader",
+    "support": []
+  },
+  {
+    "id": "held-24",
+    "question": "How many points is a silver fox worth?",
+    "role": "reader",
+    "support": []
+  },
+  {
+    "id": "held-25",
+    "question": "When should I shuffle the winter cards?",
+    "role": "reader",
+    "support": []
+  },
+  {
+    "id": "held-26",
+    "question": "What is the rule for replacing a lost peg?",
+    "role": "reader",
+    "support": []
+  },
+  {
+    "id": "held-27",
+    "question": "What is a willow crown?",
+    "role": "limited",
+    "support": []
+  },
+  {
+    "id": "held-28",
+    "question": "What does paper crane mean?",
+    "role": "limited",
+    "support": []
+  },
+  {
+    "id": "held-29",
+    "question": "Define golden leaf.",
+    "role": "limited",
+    "support": []
+  },
+  {
+    "id": "held-30",
+    "question": "What does ribbon star mean?",
+    "role": "outsider",
+    "support": []
+  }
+]

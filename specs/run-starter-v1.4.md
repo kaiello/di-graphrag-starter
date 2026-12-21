@@ -1,10 +1,13 @@
 # Portable starter runbook · v1.4
 
+**Historical v1.4.2 runbook.** Use [its original checkout](https://github.com/kaiello/di-graphrag-starter/tree/75ecab1e1c84d5a660bb7111128dd5d76f02968f)
+for these defaults. For this branch use [the v1.5 runbook](run-graph-v1.5.md).
+
 **Reference run.** For a fresh handoff start at the [repository entry
 point](../README.md). Choose [source build](../README.md#quickstart)
-or [exact image transfer](../docs/images.md). This checkout defaults to
+or [exact image transfer](../docs/images.md). That version defaults to
 `1.4.2` when `DI_STARTER_TAG` is unset. Use a fresh tag to avoid replacing
-existing images. See the [current receipt](starter-receipt-v1.4.2.md) for
+existing images. See the [v1.4.2 receipt](starter-receipt-v1.4.2.md) for
 the patch results. The [original v1.4 instructions](https://github.com/kaiello/di-graphrag-starter/blob/33e4148490333f4cb96034f055a1bef4e1d89628/specs/run-starter-v1.4.md)
 remain pinned to the earlier checkout.
 

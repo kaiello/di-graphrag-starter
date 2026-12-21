@@ -1,0 +1,10 @@
+{
+  "version": "1.5",
+  "documents": {
+    "nicknames": "glossary",
+    "middle": "glossary",
+    "rules": "glossary",
+    "reference": "glossary",
+    "setup": "prose"
+  }
+}
