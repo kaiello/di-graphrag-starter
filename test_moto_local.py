@@ -1,10 +1,13 @@
-"""Loopback and source-pin contracts. No Moto, SDK or network is needed."""
+"""Loopback and source-pin contracts. Opt in to real local Moto with DI_MOTO_INTEGRATION=1."""
+from contextlib import ExitStack
 from hashlib import sha256
 import os
+import socket
+import subprocess
 import unittest
 from unittest.mock import patch
 
-from moto_local import LocalError, Store, port, server_env
+from moto_local import LocalError, Store, port, server_env, standalone
 
 
 ENDPOINT = "http://127.0.0.1:56147"
@@ -40,6 +43,60 @@ class LoopbackTests(unittest.TestCase):
         self.assertEqual(env["AWS_EC2_METADATA_DISABLED"].lower(), "true")
         for name in ("AWS_SHARED_CREDENTIALS_FILE", "AWS_CONFIG_FILE"):
             self.assertEqual(env[name], os.devnull)
+
+    def test_child_preserves_tmpdir_without_inheriting_aws_profile(self):
+        with patch.object(os, "environ", {"TMPDIR": "/tmp/private", "AWS_PROFILE": "ambient"}):
+            env = server_env()
+        self.assertEqual(env["TMPDIR"], "/tmp/private")
+        self.assertNotIn("AWS_PROFILE", env)
+
+    def test_startup_timeout_kills_direct_child_without_waiting_on_a_pipe(self):
+        with patch("moto_local.subprocess.Popen") as launch, \
+                patch("moto_local.time.monotonic", side_effect=(0, 31)):
+            child = launch.return_value.__enter__.return_value
+            child.poll.return_value = None
+            with self.assertRaisesRegex(LocalError, "moto_start_failed"), standalone(ENDPOINT):
+                self.fail("unverified child")
+            self.assertEqual(launch.call_args.kwargs["stdout"], subprocess.DEVNULL)
+            child.stdin.close.assert_called_once()
+            child.kill.assert_called_once()
+            child.wait.assert_not_called()
+
+
+@unittest.skipUnless(os.environ.get("DI_MOTO_INTEGRATION") == "1", "opt-in local Moto checks")
+class StandaloneTests(unittest.TestCase):
+    def test_occupied_listeners_are_never_probed(self):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        for host in ("0.0.0.0", "127.0.0.1"):
+            for reuse in (False, True):
+                with self.subTest(host=host, reuse=reuse), ExitStack() as stack:
+                    if reuse:
+                        http = stack.enter_context(HTTPServer((host, 0), BaseHTTPRequestHandler))
+                        occupied = http.socket
+                    else:
+                        occupied = stack.enter_context(socket.socket())
+                        occupied.bind((host, 0))
+                        occupied.listen(1)
+                    endpoint = f"http://127.0.0.1:{occupied.getsockname()[1]}"
+                    with self.assertRaisesRegex(LocalError, "moto_start_failed"), standalone(endpoint):
+                        self.fail("occupied port reported ready")
+                    occupied.setblocking(False)
+                    with self.assertRaises(BlockingIOError):
+                        occupied.accept()
+
+    def test_failed_body_then_same_port_restart_with_real_objects(self):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            endpoint = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        with self.assertRaisesRegex(RuntimeError, "interrupted"), standalone(endpoint):
+            Store(endpoint, BUCKET).create()
+            raise RuntimeError("interrupted")
+        with standalone(endpoint):
+            store = Store(endpoint, BUCKET)
+            store.create()
+            version = store.put(KEY, RAW)
+            self.assertEqual(store.get(KEY, version, DIGEST), RAW)
 
 
 class ObjectPinTests(unittest.TestCase):

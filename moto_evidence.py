@@ -24,12 +24,15 @@ def key(item):
     return item["document"] + Path(item["file"]).suffix
 
 
-def upload(store, cfg, root):
+def upload(store, cfg, root, *, order):
+    """The caller supplies the publication chronology, independent of JSON key order."""
+    check(isinstance(order, (list, tuple)) and len(order) == len(cfg["releases"])
+          and set(order) == cfg["releases"].keys(), "invalid_release_order")
     # Digest authority is the trusted inventory, never an ETag or GET response.
     raw = {name: pack.original(root, item) for name, item in cfg["files"].items()}
     store.create()
     pins = {}
-    for rel in ("r1", "r2"):
+    for rel in order:
         for item in cfg["releases"][rel]:
             name = item["file"]
             if name not in pins:
@@ -48,11 +51,15 @@ def download(store, pins, item):
 def materialize(store, cfg, pins, original, target):
     # No original bytes from the fixture directory are copied into the stage.
     # The launcher sees this private temporary directory only after success.
-    files = {name: download(store, pins, item) for name, item in cfg["files"].items()}
+    check(cfg["inputs"].keys() == {"manifest", "mapping", "grants"}, "config_changed")
+    configs = {}
     for field, expected in cfg["inputs"].items():
         name = field + ".json"
         data = pack.read(original / name)
         check(digest(data) == expected, "config_changed")
+        configs[name] = data
+    files = {name: download(store, pins, item) for name, item in cfg["files"].items()}
+    for name, data in configs.items():
         (target / name).write_bytes(data)
     (target / "sources").mkdir()
     for name, raw in files.items():

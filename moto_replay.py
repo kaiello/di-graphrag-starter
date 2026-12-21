@@ -1,5 +1,6 @@
 """One bounded end-to-end check of versioned synthetic originals, on loopback only."""
 import argparse
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from importlib.metadata import version
 import json
@@ -9,12 +10,19 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import conform
-from di_text import canonical, digest
+from di_text import Rejected, canonical, digest
 from moto_evidence import Evidence, bindings, check, materialize, upload
 from moto_local import LocalError, Store, standalone
 from portable import pack
 import starter
 
+# Only known contract diagnostics may cross the CLI error boundary.
+PUBLIC_REJECTIONS = {
+    "invalid project", "project already exists", "linked staging path", "invalid DI_STARTER_TAG",
+    "unexpected local image", "expected linux/amd64 images", "expected two images",
+    "original digest", "pack changed during init", "model changed during init",
+    "service unavailable", "wrong platform", "locator mismatch", "unexpected support count",
+}
 BRIAR = starter.BASE / "examples/briar"
 EXPECTED = {
     "manifest": "170fee8f92e022cf4864879eeae4b950d4fc9959057d74b804b0ed4b43afecbb",
@@ -100,29 +108,44 @@ def exercise(name, store, cfg, pins, truth):
     return report
 
 
-def run(name, endpoint):
-    project = starter.project(name)
-    check(not project.exists(), "project_exists")
-    check(version("moto") == "5.2.7", "unexpected_moto_version")
-    cfg = pack.config(BRIAR)
-    key = pack.read(starter.BASE / "conformance/briar.json")
-    check(cfg["inputs"] == EXPECTED and digest(key) == TRUTH, "untrusted_pack")
-    run_id = uuid4().hex
-    store = Store(endpoint, "di-briar-" + run_id)
-    with standalone(endpoint):
-        pins = upload(store, cfg, BRIAR)
-        first, second = pins["briar-r1.pdf"], pins["briar-r2.pdf"]
-        check(first.key == second.key and first.version_id != second.version_id
-              and store.latest_id(first.key) == second.version_id, "unversioned_control")
+@contextmanager
+def running_project(name, store, cfg, pins):
+    build = None
+    try:
         with TemporaryDirectory(dir=starter.output()) as directory:
             root = Path(directory)
             materialize(store, cfg, pins, BRIAR, root)
             build = starter.initialize(name, root)
-        try:
+        yield build
+    except BaseException:
+        # Init owns partial failures. Never stop a project we did not start,
+        # or let a secondary stop failure replace a verification failure.
+        if build is not None:
+            with suppress(Exception):
+                starter.lifecycle(name, "stop")
+        raise
+    else:
+        starter.lifecycle(name, "stop")
+
+
+def run(name, endpoint):
+    project = starter.project(name)
+    run_id = uuid4().hex
+    store = Store(endpoint, "di-briar-" + run_id)
+    # Repeat the same check in initialize after staging in case ownership changed.
+    starter.require_available(project)
+    check(version("moto") == "5.2.7", "unexpected_moto_version")
+    cfg = pack.config(BRIAR)
+    key = pack.read(starter.BASE / "conformance/briar.json")
+    check(cfg["inputs"] == EXPECTED and digest(key) == TRUTH, "untrusted_pack")
+    with standalone(endpoint):
+        pins = upload(store, cfg, BRIAR, order=("r1", "r2"))
+        first, second = pins["briar-r1.pdf"], pins["briar-r2.pdf"]
+        check(first.key == second.key and first.version_id != second.version_id
+              and store.latest_id(first.key) == second.version_id, "unversioned_control")
+        with running_project(name, store, cfg, pins) as build:
             images, _ = conform.isolation(name, starter.service_ids(name), build["images"])
             report = exercise(name, store, cfg, pins, pack.decode(key))
-        finally:
-            starter.lifecycle(name, "stop")
     result = {"status": "passed", "project": name, "run_id": run_id, "moto": version("moto"),
               "inputs": cfg["inputs"], "truth": TRUTH, "images": images, "objects": bindings(cfg, pins),
               "latest_pdf_version": second.version_id, **report}
@@ -138,7 +161,9 @@ def main():
     try:
         result = run(args.project, args.endpoint)
     except Exception as exc:
-        reason = str(exc) if isinstance(exc, LocalError) else type(exc).__name__
+        reason = type(exc).__name__
+        if isinstance(exc, LocalError) or (isinstance(exc, Rejected) and str(exc) in PUBLIC_REJECTIONS):
+            reason = str(exc)
         print(json.dumps({"status": "failed", "reason": reason}), file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2))

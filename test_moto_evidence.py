@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, call
 
 from di_text import digest, identifier
-from moto_evidence import Evidence, Pin, materialize
+from moto_evidence import Evidence, Pin, materialize, upload
 from moto_local import LocalError, Store
 from portable import pack
 
@@ -103,3 +103,46 @@ class StagingChecks(unittest.TestCase):
                 materialize(store, cfg, pins, source, Path(target))
             self.assertEqual(list(Path(target).iterdir()), [])
         store._request.assert_called_once()
+
+    def test_explicit_upload_order_handles_reversed_manifest_and_reused_files(self):
+        source = Path(__file__).resolve().parent / "examples/briar"
+        cfg = pack.config(source)
+        # Release keys can be arbitrary. Neither JSON nor lexical order defines latest.
+        first, second = cfg["releases"]["r1"], cfg["releases"]["r2"]
+        cfg["releases"] = {"april": second, "march": first}
+        store = Mock(bucket="di-briar-1234")
+        store.put.side_effect = ["first", "shared", "second"]
+        pins = upload(store, cfg, source, order=("march", "april"))
+        store.create.assert_called_once_with()
+        self.assertEqual(store.put.call_args_list, [
+            call("stage-calls.pdf", pack.original(source, first[0])),
+            call("prop-care.md", pack.original(source, first[1])),
+            call("stage-calls.pdf", pack.original(source, second[0])),
+        ])
+        self.assertEqual(set(pins), set(cfg["files"]))
+        self.assertEqual(pins["briar-r2.pdf"].version_id, "second")
+
+    def test_upload_rejects_incomplete_duplicate_or_unknown_releases_before_store(self):
+        source = Path(__file__).resolve().parent / "examples/briar"
+        cfg = pack.config(source)
+        store = Mock()
+        for order in (("r1",), ("r1", "r1", "r2"), ("r1", "r3"), {"r1", "r2"}):
+            with self.subTest(order=order), self.assertRaisesRegex(LocalError, "release_order"):
+                upload(store, cfg, source, order=order)
+        self.assertEqual(store.mock_calls, [])
+
+    def test_all_config_digests_checked_before_any_stage_writes(self):
+        source = Path(__file__).resolve().parent / "examples/briar"
+        cfg = pack.config(source)
+        store = Mock(bucket="di-briar-1234")
+        pins = upload(store, cfg, source, order=("r1", "r2"))
+        for changed in ("manifest", "mapping", "grants"):
+            with self.subTest(field=changed), TemporaryDirectory() as directory:
+                bad = dict(cfg, inputs={**cfg["inputs"], changed: digest(b"altered")})
+                missing = dict(cfg, inputs={k: v for k, v in cfg["inputs"].items() if k != changed})
+                target = Path(directory)
+                for invalid in (bad, missing):
+                    with self.assertRaisesRegex(LocalError, "config_changed"):
+                        materialize(store, invalid, pins, source, target)
+                    self.assertEqual(list(target.iterdir()), [])
+        store.get.assert_not_called()

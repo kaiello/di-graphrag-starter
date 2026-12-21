@@ -5,9 +5,12 @@ from http.client import HTTPConnection, HTTPException
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
-from threading import Event, Thread
+from tempfile import TemporaryDirectory
+from threading import Thread
+import time
 
 
 class LocalError(ValueError):
@@ -23,58 +26,108 @@ def port(endpoint):
 
 def server_env():
     # Only OS bootstrap settings cross the process boundary.
-    env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP") if k in os.environ}
+    env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR") if k in os.environ}
     return dict(env, AWS_ACCESS_KEY_ID="moto-only", AWS_SECRET_ACCESS_KEY="dummy",
                 AWS_DEFAULT_REGION="us-east-1", AWS_EC2_METADATA_DISABLED="true",
                 AWS_CONFIG_FILE=os.devnull, AWS_SHARED_CREDENTIALS_FILE=os.devnull,
                 BOTO_CONFIG=os.devnull)
 
 
-def serve(endpoint):
+def _verify_windows_listener(number):
+    # An exclusive IPv4 bind on Windows can still coexist with an earlier
+    # wildcard listener. Check the active socket, without a probe connection
+    # or releasing the bound port between verification and startup.
+    import ctypes
+    import struct
+
+    table = ctypes.WinDLL("iphlpapi.dll", winmode=0x800).GetExtendedTcpTable
+    size = ctypes.c_uint32(4096)
+    # TCP_TABLE_OWNER_PID_LISTENER = 3. Each MIB_TCPROW_OWNER_PID has six
+    # DWORDs. Addresses and the low 16 bits of ports are in network order.
+    row = struct.Struct("=I4sI4sII")
+    for _ in range(3):
+        data = ctypes.create_string_buffer(size.value)
+        result = table(data, ctypes.byref(size), False, socket.AF_INET, 3, 0)
+        if result == 122:  # ERROR_INSUFFICIENT_BUFFER, size updated
+            continue
+        if result:
+            break
+        count, = struct.unpack_from("=I", data)
+        owners = [(host, pid) for _, host, port, _, _, pid in
+                  row.iter_unpack(data[4:4 + count * row.size])
+                  if socket.ntohs(port & 0xffff) == number
+                  and host in (socket.inet_aton("0.0.0.0"), socket.inet_aton("127.0.0.1"))]
+        if owners == [(socket.inet_aton("127.0.0.1"), os.getpid())]:
+            return
+        break
+    raise LocalError("moto_listener_unverified")
+
+
+def serve(endpoint, ready):
     number = port(endpoint)
     clean = server_env()
     os.environ.clear()
     os.environ.update(clean)
     from moto.server import create_backend_app
-    from werkzeug.serving import make_server
+    from werkzeug.serving import ThreadedWSGIServer
 
-    # Expose only Moto's S3 WSGI application. Signal after binding, so an
-    # existing listener on the chosen port cannot pass a readiness probe.
-    with make_server("127.0.0.1", number, create_backend_app("s3")) as server:
-        Thread(target=server.serve_forever, daemon=True).start()
-        print("ready", flush=True)
-        # EOF also covers an interrupted operator. A Windows venv launcher
-        # can be a different process from the Python server it starts.
-        sys.stdin.buffer.read(1)
-        server.shutdown()
+    class LoopbackServer(ThreadedWSGIServer):
+        allow_reuse_address = sys.platform != "win32"
+
+        def server_bind(self):
+            if sys.platform == "win32":
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            super().server_bind()
+
+    with LoopbackServer("127.0.0.1", number, create_backend_app("s3")) as server:
+        if sys.platform == "win32":
+            _verify_windows_listener(number)
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            ready.touch(exist_ok=False)
+            # EOF covers an interrupted operator, too.
+            sys.stdin.buffer.read(1)
+        finally:
+            server.shutdown()
+            worker.join()
 
 
 @contextmanager
 def standalone(endpoint):
     port(endpoint)
-    with subprocess.Popen([sys.executable, "-I", "-B", str(Path(__file__).resolve()),
-                           "--serve", endpoint], env=server_env(),
-                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL) as child:
-        ready = Event()
-
-        def handshake():
-            if child.stdout.readline().strip() == b"ready":
-                ready.set()
-
-        reader = Thread(target=handshake, daemon=True)
-        reader.start()
-        try:
-            reader.join(timeout=30)
-            if not ready.is_set() or child.poll() is not None:
-                raise LocalError("moto_start_failed")
-            yield
-        finally:
-            child.stdin.close()
+    exe, env = sys.executable, server_env()
+    if sys.platform == "win32" and sys.prefix != sys.base_prefix:
+        # As in multiprocessing, launch the interpreter directly. Killing
+        # the Windows venv launcher alone would leave its child behind.
+        env["__PYVENV_LAUNCHER__"] = exe
+        exe = sys._base_executable
+    with TemporaryDirectory() as directory:
+        ready = Path(directory) / "ready"
+        args = [exe, "-I", "-B", str(Path(__file__).resolve()), "--serve", endpoint, str(ready)]
+        with subprocess.Popen(args, env=env, stdin=subprocess.PIPE,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as child:
+            started = False
             try:
-                child.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                child.kill()
+                deadline = time.monotonic() + 30
+                while child.poll() is None and time.monotonic() < deadline:
+                    if ready.is_file():
+                        started = True
+                        break
+                    time.sleep(0.05)
+                if not started or child.poll() is not None:
+                    raise LocalError("moto_start_failed")
+                yield
+            finally:
+                child.stdin.close()
+                if not started:
+                    if child.poll() is None:
+                        child.kill()
+                else:
+                    try:
+                        child.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        child.kill()
 
 
 def version_id(value):
@@ -147,6 +200,6 @@ class Store:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] != "--serve":
+    if len(sys.argv) != 4 or sys.argv[1] != "--serve":
         raise SystemExit("Use moto_replay.py")
-    serve(sys.argv[2])
+    serve(sys.argv[2], Path(sys.argv[3]))
