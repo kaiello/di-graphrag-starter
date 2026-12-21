@@ -42,9 +42,9 @@ than zero, interrupted run or missing receipt is an incomplete gate.
 
 ```powershell
 python -B starter.py images
-python -B conform.py briarcheck141 examples/briar conformance/briar.json
-python -B conform.py micacheck141 examples/mica conformance/mica.json
-python -B compare_stores.py out/di14micacheck141/receipt.json out/di14briarcheck141/receipt.json
+python -B conform.py briarcheck142 examples/briar conformance/briar.json
+python -B conform.py micacheck142 examples/mica conformance/mica.json
+python -B compare_stores.py out/di14micacheck142/receipt.json out/di14briarcheck142/receipt.json
 ```
 
 Expect `PASS` twice, each ending on r1 generation 3, then `"status": "ok"`.
@@ -124,11 +124,12 @@ path can still yield abstention. Earlier Mica evaluation retrieved all
 
 ## Engineering rehearsal
 
-The [v1.4.1 engineering receipt](../specs/starter-receipt-v1.4.1.md)
+The [v1.4.2 engineering receipt](../specs/starter-receipt-v1.4.2.md)
 records the new image pair, local OCI replay, isolated conformance checks,
-CLI and test results. The [original handoff rehearsal](https://github.com/kaiello/di-graphrag-starter/blob/451940f2cb885098e8c05001ed5df03dc6dbca46/docs/acceptance.md#engineering-rehearsal)
+CLI and test results. Keep the [v1.4.1 receipt](../specs/starter-receipt-v1.4.1.md)
+for prior runs. The [original handoff rehearsal](https://github.com/kaiello/di-graphrag-starter/blob/451940f2cb885098e8c05001ed5df03dc6dbca46/docs/acceptance.md#engineering-rehearsal)
 used the historical v1.4 application images and is retained separately.
 
-Both runs used one operator and an existing engine. A delivery team's
+These runs used one operator and an existing engine. A delivery team's
 uncoached trial, a native Linux host installation, a second engine, a cold
 or offline installation and an AWS deployment remain unverified.

@@ -1,7 +1,7 @@
 # Self-serve terminal GraphRAG starter · v1.4
 
-Runtime v1.4.1 keeps the v1.4 pack and stage versions. See the
-[patch receipt](starter-receipt-v1.4.1.md) for the current images.
+Runtime v1.4.2 keeps the v1.4 pack and stage versions. See the
+[patch receipt](starter-receipt-v1.4.2.md) for the current images.
 
 Local acceptance contract. Preserve the [v1.3 Mica baseline](run-nlq-v1.3.md).
 Each pack must run by itself on a new project, empty storage and a dedicated
@@ -87,6 +87,24 @@ v0.1 identifier function with kinds `term` and `edge` over revision ID and
 token key, or kind and endpoint IDs respectively. The release partitions
 all rows. Read [the runnable steps](run-starter-v1.4.md) for the operator
 boundary and limitations.
+
+### PDF labels
+
+Declare every printed label in physical order. Only one exact `Page TOKEN`
+line is valid on a labeled page. Detection examines normalized lines and
+preserves the full source text and offsets. A word declared anywhere in
+the PDF is reserved case-insensitively, so a misplaced `Page Delta`
+fails even on an otherwise unnumbered page.
+
+For an undeclared single word after `Page` or `Page:`, accept a heading
+or prose when it has at least two ASCII letters, lower or initial-capital
+case and optionally one final period. Examples include `Page Layout`,
+`Page notes.` and `page: verso.`. Reserve Roman numerals and the
+[listed English number words](../portable/pack.py). Reject undeclared
+codes, numeric forms and stand-alone pagination including `Page One`,
+`Page A/1` and `Page 1 of 2`. This grammar cannot infer the intent of an
+undeclared alphabetic heading or recognize arbitrary pagination layouts.
+Inspect the originals when authoring the manifest. Exclude ambiguous layouts.
 
 ## Four independently runnable stages
 
