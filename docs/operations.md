@@ -13,7 +13,8 @@ provider. The launcher requires Podman. Use
 PowerShell 7.3+ for the shell examples. On Windows, start your configured
 Podman machine before `podman version`. On a Linux host validate file
 permissions, SELinux policy and peer UID mapping before accepting a run.
-Native Linux host setup has not been independently rehearsed. With
+See [the Fedora rehearsal](../specs/native-linux-v1.4.2.md) for a cold online
+build and the exact guest storage and SELinux checks. With
 a POSIX shell use `export DI_STARTER_TAG=source142`, `python3.12` and
 `.venv/bin/python`. The remaining plain `starter.py` invocations take the
 same arguments. The PowerShell pack and transfer examples need PowerShell.

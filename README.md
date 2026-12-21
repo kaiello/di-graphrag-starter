@@ -129,6 +129,10 @@ python -B starter.py briarlab142 stop
 
 ## What counts as success
 
+See the [native Linux receipt](specs/native-linux-v1.4.2.md) for the
+Fedora source build, SELinux labels, Moto rollback and the separate
+cross-engine transfer status.
+
 [Local engineering evidence](docs/acceptance.md#engineering-rehearsal)
 and the [v1.4.2 receipt](specs/starter-receipt-v1.4.2.md) cover bounded
 synthetic cases. A delivery team's independent trial is still required.
