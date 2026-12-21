@@ -130,6 +130,10 @@ CLI and test results. Keep the [v1.4.1 receipt](../specs/starter-receipt-v1.4.1.
 for prior runs. The [original handoff rehearsal](https://github.com/kaiello/di-graphrag-starter/blob/451940f2cb885098e8c05001ed5df03dc6dbca46/docs/acceptance.md#engineering-rehearsal)
 used the historical v1.4 application images and is retained separately.
 
-These runs used one operator and an existing engine. A delivery team's
-uncoached trial, a native Linux host installation, a second engine, a cold
-or offline installation and an AWS deployment remain unverified.
+Those earlier runs used one operator and an existing engine. The later
+[Fedora receipt](../specs/native-linux-v1.4.2.md) records a cold online
+source build with rootless Podman and enforcing SELinux. A [second Fedora
+guest](../specs/native-linux-v1.4.2.md#receiver-guest-b) imported that exact
+application pair into an empty store and passed both packs and Moto. This
+validates the Linux-built pair on two guests sharing physical hardware.
+An uncoached team run, offline install and AWS deployment remain open.

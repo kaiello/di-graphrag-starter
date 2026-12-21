@@ -63,7 +63,10 @@ binds exclusively to IPv4 loopback. Run these tests on a trusted host.
 
 ### Independent native Linux check
 
-This gate is pending. Start on a separate native Linux amd64 host with
+Both the [Fedora source build](../specs/native-linux-v1.4.2.md#source-guest-a)
+and the [separate receiver](../specs/native-linux-v1.4.2.md#receiver-guest-b)
+verified all seven citations through rollback on the same application IDs.
+For a new trial, start on a separate native Linux amd64 host with
 rootless Podman and a separate image store. Use a fresh checkout of the
 approved follow-on revision, an empty project, and no shared model or data
 mounts. Confirm podman-compose 1.5.0 as above. Check user namespace mapping and SELinux policy as described in
