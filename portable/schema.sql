@@ -16,6 +16,7 @@ CREATE TABLE edge (
     PRIMARY KEY(rel,id), CHECK(kind IN ('HAS_PASSAGE','SEE_ALSO','DEFINES','SUPPORTED_BY'))
 );
 CREATE INDEX support ON edge (rel,kind,dst);
+CREATE INDEX forward_edge ON edge (rel,kind,src);
 CREATE TABLE embedding (
     rel text, eid text, model text NOT NULL, vec vector(384) NOT NULL,
     PRIMARY KEY(rel,eid), FOREIGN KEY(rel,eid) REFERENCES item

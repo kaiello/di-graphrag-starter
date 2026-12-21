@@ -157,8 +157,107 @@ def confirm(c, pin, support, backend=None):
         return all(search.reopen(c, current, row["evidence_id"]) == row for row in support)
 
 
+# Recognize the question frame separately from its subject. A content word
+# inside a label must never disappear just because it is also a stop word.
+_DEFINITION_PREFIX = re.compile(
+    r"^(?:(?:please|can you|could you|would you) )?"
+    r"(?:(?:what|which) (?:is|are|does|do)|how (?:is|are)|"
+    r"define|explain|describe|tell me about|give me|show me|look up) "
+)
+_DEFINITION_SUFFIX = re.compile(
+    r" (?:mean|means|refer to|refers to|stand for|stands for|"
+    r"represent|denote|signify|defined|defined as|short for)$"
+)
+
+
+def subject(question):
+    text = " ".join(words(question))
+    text = _DEFINITION_PREFIX.sub("", text)
+    text = re.sub(r"^(?:(?:the )?(?:definition|meaning) of|meant by) ", "", text)
+    text = re.sub(r"^(?:the |a |an )?(?:term )?", "", text)
+    return _DEFINITION_SUFFIX.sub("", text).split()
+
+
+def names_label(tokens, label):
+    """Preserve order and only allow a regular plural of the final noun."""
+    name = words(label)
+    if not name or not tokens or name[:-1] != tokens[:-1]:
+        return False
+    last = name[-1]
+    if tokens[-1] == last:
+        return True
+    if len(last) < 3 or not last.isalpha():
+        return False
+    if re.search("[^aeiou]y$", last):
+        plural = last[:-1] + "ies"
+    else:
+        plural = last + ("es" if last.endswith(("s", "x", "ch", "sh", "z")) else "s")
+    return tokens[-1] == plural
+
+
+def select_scoped(question, rows, chains, rules):
+    """Only a complete visible chain can explain a redirected subject."""
+    tokens = words(question)
+    if set(tokens) & {"why", "not", "never", "and", "or", "who", "without"}:
+        return []
+    target = subject(question)
+    if not target:
+        return []
+    definitions = {}
+    redirects = set()
+    candidates = [path for path in chains if len(path) > 1]
+    prose = []
+    for row in rows:
+        if rules[row["document"]] == "prose":
+            prose.append(row)
+        else:
+            label, sep, body = row["quote"].partition(": ")
+            if sep and body.startswith("see "):
+                if names_label(target, label):
+                    redirects.add(row["evidence_id"])
+            elif sep:
+                candidates.append([row])
+    for path in candidates:
+        label = path[0]["quote"].partition(": ")[0]
+        if names_label(target, label):
+            # Distinct full paths (including two different sources for the
+            # same terminal) cannot break a tie on each other's behalf.
+            definitions[tuple(r["evidence_id"] for r in path)] = path
+    # A missing hop cannot be replaced by prose about the same subject
+    # or by another hit whose singular form happens to match.
+    if redirects - {ids[0] for ids in definitions}:
+        return []
+    if definitions:
+        return next(iter(definitions.values())) if len(definitions) == 1 else []
+
+    # Preserve the adjacent-heading rule for instructions. A location
+    # question also needs an explicit location in the cited clause.
+    if tokens[:1] == ["where"]:
+        need = [w for w in tokens[1:] if w not in FILLER]
+        if len(need) < 2:
+            return []
+        matches = []
+        for row in prose:
+            line = words(row["quote"])
+            if (row["quote"].endswith(".") and line[:1] == need[:1]
+                    and set(need) <= set(line)
+                    and set(line[1:-1]) & {"in", "on", "under", "above", "below", "beside",
+                                           "behind", "beneath", "between", "inside", "outside", "near", "at"}):
+                matches.append(row)
+        return matches if len(matches) == 1 else []
+    return select(question, prose, [])
+
+
+def paths_for(c, pin, question, search, hits, literal_only):
+    if hasattr(search, "paths"):
+        return search.paths(c, pin, seed_aliases(c, pin, question), [] if literal_only else hits)
+    # Preserve the original API for the archived v1.3 application.
+    return [{"steps": ["SEE_ALSO", "DEFINES"], "rows": path}
+            for path in expand(c, pin, question, search)]
+
+
 def ask(c, question, *, expect=None, generation=None, graph=True, trace=None, passages=False,
-        backend=None):
+        backend=None, literal_only=False):
     search = _repository(backend)
     if (not question.strip() or len(question) > 512 or "\0" in question
             or generation is not None and not 1 <= generation < 2**63):
@@ -175,13 +274,18 @@ def ask(c, question, *, expect=None, generation=None, graph=True, trace=None, pa
             return withheld
         hits = search.ranked(c, pin, "fusion", question, K, keywords=keywords)
         rows = [{k: v for k, v in hit.items() if k not in ("score", "lanes")} for hit in hits]
-        chains = expand(c, pin, question, search) if graph else []
+        paths = paths_for(c, pin, question, search, hits, literal_only) if graph else []
+        chains = [path["rows"] for path in paths]
+        cfg = getattr(search, "cfg", {})
+        scoped = cfg.get("version") == "1.5"
         # Evaluation only. Never expose ranked neighbors as citations.
         if trace is not None:
             trace.update(ranked=[r["evidence_id"] for r in rows],
                          expanded=[[r["evidence_id"] for r in path] for path in chains])
         if passages:
             support = rows + [r for path in chains for r in path if r not in rows]
+        elif scoped:
+            support = select_scoped(question, rows, chains, cfg["rules"])
         else:
             support = select(question, rows, chains)
     if not support or not confirm(c, pin, support, search):
@@ -189,8 +293,10 @@ def ask(c, question, *, expect=None, generation=None, graph=True, trace=None, pa
     if passages:
         return {"status": "search_results", "scope": pin[0], "release": pin[1],
                 "generation": pin[2], "passages": hits,
-                "paths": [{"steps": ["SEE_ALSO", "DEFINES"], "rows": path} for path in chains]}
+                "paths": paths}
+    matched = next((path for path in paths if path["rows"] == support), None)
     return {"status": "answered", "answer": support[-1]["quote"],
             "answer_evidence_id": support[-1]["evidence_id"], "evidence": support,
             "scope": pin[0], "release": pin[1], "generation": pin[2],
-            "path": ["SEE_ALSO", "DEFINES"] if support in chains else []}
+            "path": matched["steps"] if matched else [],
+            **({"seed": matched["seed"]} if scoped and matched else {})}

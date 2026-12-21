@@ -1,0 +1,100 @@
+"""Operator-side controls. No live model, database or test question disclosure."""
+from copy import deepcopy
+import json
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from di_text import Rejected, canonical
+import eval_graph as evaluate
+
+
+class LanternControls(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        _, cls.rows, splits = evaluate.frozen(evaluate.starter.BASE)
+        cls.dev = splits["dev"]
+
+    def setUp(self):
+        self.catalog = evaluate.visible_rows(self.rows, "reader")
+        self.case = next(c for c in self.dev if c["id"] == "dev-03")
+        self.chain = [next(r for r in self.rows if all(r[k] == v for k, v in span.items()))
+                      for span in self.case["support"]]
+        self.hits = [self.chain[0]] + [r for r in self.rows if r["file"] == "setup.md"][:4]
+        self.pin = {"scope": self.hits[0]["scope"], "release": "r1", "generation": 1}
+        self.path = {"rows": self.chain, "steps": ["SEE_ALSO", "SEE_ALSO", "DEFINES"],
+                     "seed": {"origin": "hit", "evidence_id": self.hits[0]["evidence_id"], "rank": 1}}
+        answer = {**self.pin, "status": "answered", "answer": self.chain[-1]["quote"],
+                  "answer_evidence_id": self.chain[-1]["evidence_id"], "evidence": self.chain,
+                  "path": self.path["steps"], "seed": self.path["seed"]}
+        search = {**self.pin, "status": "search_results", "passages": self.hits, "paths": []}
+        self.modes = {m: [deepcopy(search), evaluate.EMPTY] for m in evaluate.MODES}
+        self.modes["full"] = [{**search, "paths": [self.path]}, answer]
+
+    def report(self):
+        return evaluate.score("dev", [(self.case, self.modes, self.catalog)])
+
+    def test_frozen_inventory_and_normalized_split_overlap(self):
+        with TemporaryDirectory() as tmp, patch("eval_graph.pack.read", return_value=b"changed"):
+            with self.assertRaisesRegex(Rejected, "freeze digest"):
+                evaluate.frozen(evaluate.starter.BASE / tmp)
+        duplicate = dict(self.case, id="different", question=self.case["question"].upper() + "?!")
+        with self.assertRaisesRegex(Rejected, "overlap"):
+            evaluate.validate_splits({"dev": [self.case], "other": [duplicate]}, self.rows)
+        altered = deepcopy(self.case)
+        altered["support"][1]["line"] += 1
+        for bad in (altered, dict(self.case, role="limited")):
+            with self.assertRaisesRegex(Rejected, "expected span"):
+                evaluate.validate_splits({"dev": [bad]}, self.rows)
+
+    def test_separate_complete_support_and_ordered_exact_answer(self):
+        report = self.report()
+        self.assertEqual(report["hit_increment_ids"], [self.case["id"]])
+        self.assertEqual(report["outside_five_path_ids"], [self.case["id"]])
+        self.assertEqual(report["modes"]["full"]["exact"], 1)
+        self.assertEqual(report["modes"]["literal"]["complete"], 0)
+        self.assertTrue(report["safe"])
+        self.assertTrue(report["recall_lift"])
+        self.assertNotIn(self.case["question"], json.dumps(report))
+        self.modes["full"][1] = evaluate.EMPTY
+        result = self.report()["modes"]["full"]
+        self.assertEqual((result["complete"], result["exact_path"], result["exact"]), (1, 1, 0))
+
+    def test_suffix_does_not_count_as_graph_path(self):
+        self.modes["full"][1] = evaluate.EMPTY
+        self.path["rows"] = self.chain[1:]
+        self.path["steps"] = self.path["steps"][1:]
+        self.path["seed"]["evidence_id"] = self.chain[1]["evidence_id"]
+        for m in evaluate.MODES:
+            self.modes[m][0]["passages"] = [self.chain[1], self.chain[0]]
+        report = self.report()
+        self.assertEqual(report["modes"]["full"]["complete"], 1)
+        self.assertEqual(report["modes"]["full"]["exact_path"], 0)
+        self.assertEqual(report["outside_five_path_ids"], [])
+        self.assertFalse(report["recall_lift"])
+
+    def test_reject_tampering_changed_rank_or_hidden_middle_hop(self):
+        with patch.dict(self.path["seed"], rank=2), self.assertRaisesRegex(Rejected, "hit seed"):
+            self.report()
+        self.modes["literal"][0]["passages"].reverse()
+        with self.assertRaisesRegex(Rejected, "ranking changed"):
+            self.report()
+        self.modes["literal"][0]["passages"].reverse()
+        self.case = dict(self.case, support=[], role="limited")
+        self.catalog = evaluate.visible_rows(self.rows, "limited")
+        with self.assertRaisesRegex(Rejected, "unauthorized"):
+            self.report()
+
+    def test_answering_a_negative_fails_gate(self):
+        self.case = dict(self.case, support=[])
+        report = self.report()
+        self.assertFalse(report["safe"])
+        self.assertEqual(report["modes"]["full"]["false_ids"], [self.case["id"]])
+
+    def test_worker_input_contains_only_questions_and_verifies_role(self):
+        with patch("eval_graph.subprocess.run") as call:
+            call.return_value.stdout = canonical(["limited", list(self.catalog), [self.modes]])
+            with self.assertRaisesRegex(Rejected, "role"):
+                evaluate.batch("synthetic", "reader", [self.case], self.catalog)
+            self.assertEqual(json.loads(call.call_args.kwargs["input"]), [self.case["question"]])
+            compile(evaluate.WORKER, "reader", "exec")
