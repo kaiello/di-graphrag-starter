@@ -152,12 +152,8 @@ def owned(project_name, instance):
     return found
 
 
-def initialize(name, folder):
-    root = project(name)
-    source = Path(folder)
-    cfg = config(source)
-    require({p.name for p in (source / "sources").iterdir()} == cfg["files"].keys(), "inventory")
-    sources = {key: original(source, item) for key, item in cfg["files"].items()}
+def require_available(root):
+    """Check both host and engine before allocating a new project."""
     label = "label=com.docker.compose.project=" + root.name
     pattern = "name=^" + root.name + "[-_]"
     plain(root.parent)
@@ -165,6 +161,15 @@ def initialize(name, folder):
             and not pod("volume", "ls", "-q", "--filter", pattern)
             and not pod("ps", "-aq", "--filter", pattern)
             and not pod("ps", "-aq", "--filter", label), "project already exists")
+
+
+def initialize(name, folder):
+    root = project(name)
+    source = Path(folder)
+    cfg = config(source)
+    require({p.name for p in (source / "sources").iterdir()} == cfg["files"].keys(), "inventory")
+    sources = {key: original(source, item) for key, item in cfg["files"].items()}
+    require_available(root)
     models()
     ids = image_set()
     snapshot(root, source, cfg, sources)

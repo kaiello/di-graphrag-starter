@@ -7,6 +7,11 @@ AWS option has been deployed or validated. Start with local conformance and
 obtain separate approval for the account, region, costs, software distribution,
 data handling and security design before any AWS pilot. Use synthetic data.
 
+The optional [Moto rehearsal](moto.md) checks pinned source versions on
+loopback. The host stages a filesystem pack and reopens authorized citations
+against an in-memory server. No AWS identity, persistent bucket, remote
+worker or managed database is involved.
+
 ## Smallest pilot on an existing approved host
 
 For one trusted team, assess a dedicated private Linux amd64 EC2 host with

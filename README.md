@@ -13,6 +13,7 @@ reopened citations. The selector can abstain even when retrieval succeeds.
 | [Bring your own corpus](docs/corpus.md) | Create a standalone pack, mappings and grants without editing Python or SQL. |
 | [Deploy and operate](docs/operations.md) | Run one isolated local project, inspect logs, retry, promote, roll back and recover. |
 | [Accept a handoff](docs/acceptance.md) | Check an uncoached team's evidence and return a reproducible receipt. |
+| [Rehearse versioned citations](docs/moto.md) | Use a standalone loopback Moto server to verify object versions through rollback. |
 | [Plan an AWS deployment](docs/aws.md) | Review the missing adapters and approvals before a separate pilot. |
 
 **Supported today** — one trusted operator boundary per Podman host, one
