@@ -123,11 +123,36 @@ def original(root, item):
     return raw
 
 
+# Reserve number words as well as digits and Roman numerals. A title
+# such as "Page Summary" is otherwise indistinguishable from an alphabetic
+# label. An explicit declaration anywhere in this PDF takes precedence.
+NUMBER_WORDS = set("""
+    zero one two three four five six seven eight nine ten eleven twelve thirteen
+    fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty
+    sixty seventy eighty ninety hundred thousand
+""".split())
+
+
+def label_candidate(line, declared):
+    match = re.fullmatch(r"(?i)\s*page(?:\s*:\s*|\s+)(\S+)"
+                         r"(\s+(?:of\s+\S+|of\d+|[/-]\s*\S+)|(?<=[/-])\s+\S+)?\s*", line)
+    if not match:
+        return False
+    token, suffix = match.groups()
+    word = token.removesuffix(".").casefold()
+    # Only exempt an ordinary lower/title-case word, optionally ending
+    # in a period. Keep codes, punctuation and pagination fail-closed.
+    return (suffix is not None or word in declared or word in NUMBER_WORDS
+            or re.fullmatch(r"[ivxlcdm]+", word) is not None
+            or re.fullmatch(r"[A-Za-z][a-z]+\.?", token) is None)
+
+
 def units(item, raw):
     if item["format"] == "markdown":
         yield None, None, normalize(utf8(raw))
         return
     labels = item["labels"]
+    declared = {label.casefold() for label in labels if label is not None}
     for page, cells in native_pages(raw, len(labels)):
         label = labels[page - 1]
         # A Docling cell can span several lines. Check exactly the lines
@@ -135,10 +160,7 @@ def units(item, raw):
         text = normalize("\n".join(cells))
         require("\0" not in text and "\ufeff" not in text, "invalid page text")
         lines = text.split("\n")
-        # Catch malformed standalone tokens and numeric pagination while
-        # preserving ordinary prose such as "Page breaks are ignored."
-        printed = [s for s in lines if re.fullmatch(
-            r"(?i)\s*page(?:\s+|:\s*)\S+(?:\s+(?:of|/)\s+[0-9]+)?\s*", s)]
+        printed = [s for s in lines if label_candidate(s, declared)]
         require(printed == ([] if label is None else ["Page " + label]), "printed label")
         require(any(s.strip() and s not in printed for s in lines), "no native text")
         yield page, label, text

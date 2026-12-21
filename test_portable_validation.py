@@ -64,6 +64,52 @@ class InputValidation(unittest.TestCase):
                     patch.object(pack, "native_pages", return_value=[(1, [cell])]):
                 list(pack.units({"format": "pdf", "labels": [label]}, b""))
 
+    def test_page_words_and_label_candidates(self):
+        item = {"format": "pdf", "labels": [None]}
+        for line in ("page: verso.", "Page: overview.", "Page summary", "Page layout",
+                     "Page notes.", "Page Summary", "Page Layout", "Page Notes.",
+                     "Page breaks often."):
+            with self.subTest(line=line), patch.object(
+                    pack, "native_pages", return_value=[(1, [line, "Body."])]):
+                self.assertEqual(list(pack.units(item, b"")), [(1, None, line + "\nBody.")])
+        for line in ("Page A-1", "page A-1", " Page A-1 ", "Page A/1", "Page 1 of 2",
+                     "Page 1 / 2", "Page: A-1", "Page: 1", "Page One", "page iv",
+                     "Page A-1.", "Page A", "Page XII", "Page one", "Page AB", "Page A - 1",
+                     "Page 1/ 2", "Page 1 of2", "Page A -1", "Page A- 1", "Page 1 /2"):
+            with self.subTest(line=line), self.assertRaisesRegex(Rejected, "printed label"), \
+                    patch.object(pack, "native_pages", return_value=[(1, [line, "Body."])]):
+                list(pack.units(item, b""))
+
+    def test_declared_alphabetic_label_is_reserved_across_the_pdf(self):
+        item = {"format": "pdf", "labels": [None, "Delta"]}
+        for misplaced in ("Page Delta", "page delta", "Page: Delta", " Page Delta "):
+            pages = [(1, ["Text.", misplaced]), (2, ["Text.", "Page Delta"])]
+            with self.subTest(misplaced=misplaced), self.assertRaisesRegex(Rejected, "printed label"), \
+                    patch.object(pack, "native_pages", return_value=pages):
+                list(pack.units(item, b""))
+
+    def test_page_caption_reopens_only_at_the_original_locator(self):
+        pages = [(1, ["Title."]), (2, ["Page Layout\r\npage: verso.", "Page Delta"])]
+        raw = b"synthetic"
+        item = {"file": "layout.pdf", "format": "pdf", "labels": [None, "Delta"],
+                "sha256": digest(raw), "document": "layout", "revision": "rev"}
+        cfg = {"scope": "club", "files": {item["file"]: item}, "releases": {"r1": [item]}}
+        pin = ("club", "r1", 1)
+        with TemporaryDirectory(dir=ROOT) as tmp, patch.object(pack, "native_pages", return_value=pages):
+            root = Path(tmp)
+            (root / "sources").mkdir()
+            (root / "sources" / item["file"]).write_bytes(raw)
+            _, caption, definition, _ = pack.extract(cfg, "r1", item, raw)
+            self.assertEqual(pack.links(definition, "glossary")[0], "DEFINES")
+            self.assertEqual((caption["quote"], caption["source"], caption["printed_label"],
+                              caption["line"], caption["start"], caption["end"]),
+                             ("Page Layout", "sources/layout.pdf#page=2", "Delta", 1, 0, 11))
+            self.assertEqual(pack.verify(cfg, pin, caption, root), caption)
+            for change in ({"physical_page": 1}, {"printed_label": None}, {"start": 1},
+                           {"source": "sources/layout.pdf#page=1"}, {"quote": definition["quote"]}):
+                with self.subTest(change=change), self.assertRaisesRegex(Rejected, "source mismatch"):
+                    pack.verify(cfg, pin, {**caption, **change}, root)
+
     def test_unchanged_markdown_cannot_reopen_a_prior_release_row(self):
         root = ROOT / "examples" / "mica"
         cfg = pack.config(root)

@@ -7,9 +7,9 @@ x-common: &common
   security_opt: ["no-new-privileges"]
   read_only: true
   tmpfs: [/tmp]
-x-pack: &pack ${DI_ROOT}/pack:/pack:ro
-x-onnx: &onnx ${DI_ROOT}/model.onnx:/models/model.onnx:ro
-x-tokens: &tokens ${DI_ROOT}/tokenizer.json:/models/tokenizer.json:ro
+x-pack: &pack ${DI_ROOT}/pack:/pack:ro,z
+x-onnx: &onnx ${DI_ROOT}/model.onnx:/models/model.onnx:ro,z
+x-tokens: &tokens ${DI_ROOT}/tokenizer.json:/models/tokenizer.json:ro,z
 x-socket: &socket pg_socket:/run/di:ro
 x-reader: &reader
   <<: *common
@@ -39,13 +39,13 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
       - pg_socket:/run/di
-      - ${DI_ROOT}/hba.conf:/etc/di_hba.conf:ro
-      - ${DI_ROOT}/ident.conf:/etc/di_ident.conf:ro
+      - ${DI_ROOT}/hba.conf:/etc/di_hba.conf:ro,z
+      - ${DI_ROOT}/ident.conf:/etc/di_ident.conf:ro,z
   pipeline:
     <<: *common
     image: ${DI_PIPELINE}
     user: "0:0"
-    volumes: [*pack, *onnx, *tokens, "${DI_ROOT}/work:/work"]
+    volumes: [*pack, *onnx, *tokens, "${DI_ROOT}/work:/work:rw,z"]
   loader:
     <<: *common
     image: ${DI_PIPELINE}
@@ -53,7 +53,7 @@ services:
     environment:
       <<: *pg
       PGUSER: postgres
-    volumes: [*pack, *onnx, *tokens, *socket, "${DI_ROOT}/work:/work:ro"]
+    volumes: [*pack, *onnx, *tokens, *socket, "${DI_ROOT}/work:/work:ro,z"]
   reader:
     <<: *reader
     user: "65534:65534"

@@ -45,7 +45,7 @@ class HandoffTests(unittest.TestCase):
     def test_default_and_private_names_and_platform(self):
         with patch.dict(os.environ), patch.object(starter, "pod", side_effect=self.inspect):
             os.environ.pop("DI_STARTER_TAG", None)
-            self.assertEqual(starter.image_name("query"), "localhost/di-query:1.4.1")
+            self.assertEqual(starter.image_name("query"), "localhost/di-query:1.4.2")
             os.environ["DI_STARTER_TAG"] = "source14"
             pair = starter.main(["images"])
             self.assertEqual(pair["query"]["tag"], "localhost/di-query:source14")
@@ -86,3 +86,27 @@ class HandoffTests(unittest.TestCase):
                              ["localhost/di-pipeline:source14", "localhost/di-query:source14"])
             self.assertEqual([c.args[-1] for c in pod.call_args_list if c.args[0] == "image"],
                              ["localhost/di-pipeline:source14", "localhost/di-query:source14"])
+
+    def test_shared_relabel_only_on_staged_binds(self):
+        import yaml
+
+        doc = yaml.safe_load((starter.BASE / "compose.starter.yaml").read_bytes())
+        inputs = {f"${{DI_ROOT}}/{name}:/models/{name}:ro,z" for name in starter.MODELS}
+        inputs.add("${DI_ROOT}/pack:/pack:ro,z")
+        expected = {
+            "db": {"${DI_ROOT}/hba.conf:/etc/di_hba.conf:ro,z",
+                   "${DI_ROOT}/ident.conf:/etc/di_ident.conf:ro,z"},
+            "pipeline": inputs | {"${DI_ROOT}/work:/work:rw,z"},
+            "loader": inputs | {"${DI_ROOT}/work:/work:ro,z"},
+            "reader": inputs, "limited": inputs, "outsider": inputs,
+        }
+        self.assertEqual(doc["services"].keys(), expected.keys())
+        for role, service in doc["services"].items():
+            with self.subTest(role=role):
+                binds = set()
+                for mount in service["volumes"]:
+                    if mount.startswith(("pg_data:", "pg_socket:")):
+                        self.assertNotIn("z", mount.lower())
+                    else:
+                        binds.add(mount)
+                self.assertEqual(binds, expected[role])
