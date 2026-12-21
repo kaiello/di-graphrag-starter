@@ -1,6 +1,6 @@
 # DI GraphRAG starter
 
-Run the v1.4.2 local, terminal-based GraphRAG stack on your own **native-text PDFs
+Run this local, terminal-based GraphRAG stack on your own **native-text PDFs
 and UTF-8 Markdown**. The pipeline verifies sources, extracts passages with
 Docling or a line reader, embeds them with E5 and loads a typed graph into
 PostgreSQL with pgvector. Ask for ranked passages or an exact answer with
@@ -9,12 +9,19 @@ reopened citations. The selector can abstain even when retrieval succeeds.
 | Start here | What you can do |
 | --- | --- |
 | [Quickstart](#quickstart) | Build from source and verify two editions of a fictional stage manual. |
-| [Use the reviewed images](docs/images.md) | Privately import an approved OCI pair and verify both IDs without rebuilding. |
+| [Test v1.5 multi-hop retrieval](specs/run-graph-v1.5.md) | Follow three cited steps across documents and compare graph, literal and ranked-only answers. |
+| [Use the reviewed v1.4.2 images](docs/images.md) | Privately import an approved OCI pair and verify both IDs without rebuilding. |
 | [Bring your own corpus](docs/corpus.md) | Create a standalone pack, mappings and grants without editing Python or SQL. |
 | [Deploy and operate](docs/operations.md) | Run one isolated local project, inspect logs, retry, promote, roll back and recover. |
 | [Accept a handoff](docs/acceptance.md) | Check an uncoached team's evidence and return a reproducible receipt. |
 | [Rehearse versioned citations](docs/moto.md) | Use a standalone loopback Moto server to verify object versions through rollback. |
 | [Plan an AWS deployment](docs/aws.md) | Review the missing adapters and approvals before a separate pilot. |
+
+**Version choice.** This branch builds v1.5 from source. It accepts the
+original 1.4 packs and enables release-wide paths for 1.5 packs. Use a new
+project and database. The [v1.4.2 checkout](https://github.com/kaiello/di-graphrag-starter/tree/75ecab1e1c84d5a660bb7111128dd5d76f02968f)
+remains the reference for its existing exact-image and Moto instructions.
+Only use v1.5 with its matching launcher. Prior tags and seals stay separate.
 
 **Supported today** — one trusted operator boundary per Podman host, one
 scope per project, line-oriented English text and two declarative mapping
@@ -33,8 +40,10 @@ is needed for this quickstart.
 
 ### 1. Get the code and prepare the database image
 
-Use the agreed revision. The commands below follow the repository's default
-branch. For a review, check out the PR head before continuing. Record the SHA.
+Use the agreed revision. The clone below gets the default branch. For
+local v1.5 review, use the supplied worktree and skip the clone and
+directory change. Check for `specs/graph-v1.5.md` and record the SHA.
+Unpublished changes are available only in the review checkout.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -56,17 +65,18 @@ all remaining commands from the checkout root.
 **Source build** — use an unused tag on this engine. This fetches and
 hash-checks the two pinned E5 assets, then builds the pipeline and query
 images. A cached rebuild can reuse layers. Record the IDs it actually returns.
-If the reviewed `1.4.2` tags exist, choose a fresh suffix such as `source142`
+If the `1.5.0` tags exist, choose a fresh suffix such as `source150`
 instead. Tags apply across checkouts. Keep imported and release tags intact.
 
 ```powershell
-$env:DI_STARTER_TAG = '1.4.2'
+$env:DI_STARTER_TAG = '1.5.0'
 python -B starter.py build
 python -B starter.py images
 ```
 
-**Exact replay** — skip the source block. Follow [private image transfer](docs/images.md)
-including `starter.py models` and the ID checks. Return here at step 3.
+**Exact v1.4.2 replay** — use its pinned checkout above and skip the source block.
+Follow [private image transfer](docs/images.md) including `starter.py models`
+and the ID checks. Use that checkout's step 3.
 A successful source build shows that the code runs. Only matching image IDs
 on the same platform establish exact application-image replay.
 
@@ -129,9 +139,15 @@ python -B starter.py briarlab142 stop
 
 ## What counts as success
 
-See the [native Linux receipt](specs/native-linux-v1.4.2.md) for the
-Fedora source build, SELinux labels, Moto rollback and the separate
-cross-engine transfer status.
+The [first v1.5 Lantern run](specs/graph-receipt-v1.5.md) kept the same
+five ranked passages. Expansion increased complete held support from 7/21
+to 21/21 and exact answers from 4/21 to 16/21. All nine negatives abstained.
+This synthetic, internally authored test leaves independent evaluation open.
+
+The [native Fedora v1.4.2 receipt](specs/native-linux-v1.4.2.md)
+records the cold build, enforcing SELinux and verified transfer into a
+second empty rootless store. Both guests passed conformance and Moto
+rollback. That evidence applies only to the v1.4.2 pair built there.
 
 [Local engineering evidence](docs/acceptance.md#engineering-rehearsal)
 and the [v1.4.2 receipt](specs/starter-receipt-v1.4.2.md) cover bounded
@@ -140,7 +156,7 @@ On the earlier [Mica holdout](specs/run-nlq-v1.3.md#measured-results),
 all 11 supported targets were retrieved and only 2 received exact answers.
 Measure coverage on your own questions separately.
 
-Use the [active contract](specs/starter-v1.4.md), [goal](GOAL.md) and
+Use the [1.4 pack contract](specs/starter-v1.4.md), [1.5 extension](specs/graph-v1.5.md), [goal](GOAL.md) and
 [owner checklist](docs/acceptance.md). No repository license file was
 present at the reviewed release. Confirm use and redistribution rights
 with the owner before distribution. Third-party terms apply separately.

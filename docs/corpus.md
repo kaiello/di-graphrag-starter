@@ -8,6 +8,11 @@ example in your domain. The same images can process supported packs
 without Python or SQL edits. Use UTF-8 without a BOM or NUL for Markdown and all
 three JSON files. Keep team data and answer keys outside Git.
 
+The tutorial uses the 1.4 pack contract, also accepted by the v1.5
+source build. For redirects across documents, switch all three configurations
+together. Follow [author a v1.5 pack](../specs/run-graph-v1.5.md#author-a-v15-pack)
+for the release-wide key, chain limit and optional document exclusions.
+
 ## Build a new pack from scratch
 
 After preparing the images and E5 files in the README, run the blocks
@@ -91,12 +96,12 @@ This one-release exercise checks the input format. Use the
    `term: definition.` or `alias: see term.`. Definition bodies can contain
    colons. Redirect targets cannot. Keys use ordered, case-folded word tokens,
    so `self-check` collides with `self check`. Keys must be unique within a
-   release. Redirects must point directly to definitions in the same
+   release. In 1.4, redirects must point directly to definitions in the same
    document revision. A prose-only pack has no glossary edges.
 4. **Access.** Give every release all three login entries. Use `[]` for
    no access, `["*"]` for all, or a list drawn from `prose`, `context`
-   (glossary lines without colons), `SEE_ALSO` and `DEFINES`. Both claims
-   in a redirect path require access. The CLI uses `reader`.
+   (glossary lines without colons), `SEE_ALSO` and `DEFINES`. Every claim
+   in a redirect path requires access. The CLI uses `reader`.
 5. **Revisions.** For changed bytes, give the file a new name and revision
    key under the same document key. Repeat unchanged file records exactly.
    Declare both releases and grants before initialization. If you change the

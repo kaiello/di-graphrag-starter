@@ -66,3 +66,5 @@ checksum must fail closed on a mismatched schema. Prior receipts stay pinned.
   first and final grants, stale pin and independent citation readback.
 - Test through `starter.py` and fresh Podman projects against PostgreSQL and
   pgvector. Record observed results, failures and untested checks separately.
+
+See [replay](run-graph-v1.5.md) and the [first engineering receipt](graph-receipt-v1.5.md).

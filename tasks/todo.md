@@ -28,6 +28,15 @@ team supplies the corpus, mappings, grants and independent answer key.
   pack without editing the starter or using another team's data. Review its
   receipt and record any assistance needed.
 
+## v1.5 bounded graph
+
+- [x] Demonstrate graph-specific recall beyond Mica with frozen [Lantern](../specs/graph-receipt-v1.5.md)
+  questions. Distinguish ranked, literal-alias and hit-seeded support at K=5.
+- [x] Reopen all hops and withhold first, middle and last grants separately.
+  Check rollback and the stale pin. Repeat v1.4 pack conformance.
+- [ ] Have an independent evaluator author and run another blind set. Keep
+  the 30 Lantern held cases and the original 15 Mica cases for regression.
+
 ## Mica v1.3 regression evidence
 
 Use the [v1.3 runbook](../specs/run-nlq-v1.3.md). The first two suites below
@@ -43,9 +52,6 @@ run locally in Podman. Hosted CI covers only host units and ingest smoke.
 - [x] Exercise punctuated aliases in a disposable PostgreSQL session, preserve
   the original Mica graph key and reject partial and reversed labels. Check
   keyword ordering, empty token handling and normalized split overlap.
-- [ ] Improve support selection on a new blind set. Preserve the original
-  15 held-out cases as regression data after this first measurement.
-- [ ] Demonstrate graph-specific recall beyond the tiny Mica corpus.
 
 ## Historical retrieval v1 verification checklist
 

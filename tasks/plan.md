@@ -24,6 +24,15 @@ Keep the two databases, source inventories and evidence oracles separate.
    only with separate approval. Keep real documents, shared hosting, deployment
    and frontend work outside the current change.
 
+## Local v1.5 capability check
+
+The [bounded graph extension](../specs/graph-v1.5.md) accepts 1.4 packs
+and adds opt-in cross-document redirects, per-hop document exclusions
+and expansion from ranked hits. Use [the evaluation](../specs/run-graph-v1.5.md)
+on fresh stores. The [first internal result](../specs/graph-receipt-v1.5.md)
+measures complete support and answers independently. Hold future independent
+questions apart from development and preserve both original holdouts.
+
 ## Earlier baseline
 
 The [v1.3 terminal path](../specs/nlq-v1.3.md) supports only the Mica fixtures.
