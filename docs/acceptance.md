@@ -35,15 +35,17 @@ GitHub Actions compiles tracked Python files, then runs host tests and that smok
 ## v1.5 source review
 
 Use [the v1.5 runbook](../specs/run-graph-v1.5.md) for the new images.
-Capture the two compatibility receipts, the three traversal modes and the
-document-exclusion test. Keep synthetic oracle files outside the workers.
+Capture the two compatibility receipts, the cross-document v1.5 receipts,
+the three traversal modes, source checks and document-exclusion test.
+Verify the inspected application IDs in each report against the selected
+pair. See the [review receipt](../specs/graph-review-receipt-v1.5.md). Keep synthetic oracle files outside the workers.
 An [internally authored benchmark](../specs/graph-receipt-v1.5.md)
 does not complete the uncoached trial below.
 
 ## Verify the reference setup
 
 For the v1.4.2 reference, use its [pinned checkout](https://github.com/kaiello/di-graphrag-starter/tree/75ecab1e1c84d5a660bb7111128dd5d76f02968f).
-Complete [source build](../README.md#quickstart) or [private import](images.md)
+Complete [source build](https://github.com/kaiello/di-graphrag-starter/blob/75ecab1e1c84d5a660bb7111128dd5d76f02968f/README.md#quickstart) or [private import](images.md)
 first. Keep the chosen `DI_STARTER_TAG` set and use new project keys.
 Each gate creates a disposable project, including deliberate faults on
 its **own copy**. Keep the supplied originals unchanged. An exit other

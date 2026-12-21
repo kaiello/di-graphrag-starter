@@ -60,8 +60,9 @@ before testing an unpublished database.
 | Host and Podman administrative access | Named `di14briarlab142_pg_data` and `di14briarlab142_pg_socket` volumes |
 
 `DI_STARTER_TAG` selects both app tags for build, inspection, init and
-conformance. The source default on this branch is `1.5.0`. Use an unused source tag
-such as `source150` if the default is taken. Reserve `handoff142` for the
+conformance. The source default is `1.5.0-review1`. Preserve the original
+`1.5.0` pair. Use `source150` only if that local tag is unused.
+Reserve `handoff142` for the
 private v1.4.2 import in the matching v1.4.2 checkout. Set it again in new
 shells. Reusing a tag may move it. Existing projects use their recorded
 container IDs in `services.json`. Keep the checkout and bind mounts in place

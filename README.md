@@ -17,7 +17,7 @@ reopened citations. The selector can abstain even when retrieval succeeds.
 | [Rehearse versioned citations](docs/moto.md) | Use a standalone loopback Moto server to verify object versions through rollback. |
 | [Plan an AWS deployment](docs/aws.md) | Review the missing adapters and approvals before a separate pilot. |
 
-**Version choice.** This branch builds v1.5 from source. It accepts the
+**Version choice.** This checkout builds v1.5 from source. It accepts the
 original 1.4 packs and enables release-wide paths for 1.5 packs. Use a new
 project and database. The [v1.4.2 checkout](https://github.com/kaiello/di-graphrag-starter/tree/75ecab1e1c84d5a660bb7111128dd5d76f02968f)
 remains the reference for its existing exact-image and Moto instructions.
@@ -40,10 +40,8 @@ is needed for this quickstart.
 
 ### 1. Get the code and prepare the database image
 
-Use the agreed revision. The clone below gets the default branch. For
-local v1.5 review, use the supplied worktree and skip the clone and
-directory change. Check for `specs/graph-v1.5.md` and record the SHA.
-Unpublished changes are available only in the review checkout.
+Clone the default branch or use your approved revision. Verify that
+`specs/graph-review-v1.5.md` is present and record the checkout SHA.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -65,11 +63,12 @@ all remaining commands from the checkout root.
 **Source build** — use an unused tag on this engine. This fetches and
 hash-checks the two pinned E5 assets, then builds the pipeline and query
 images. A cached rebuild can reuse layers. Record the IDs it actually returns.
-If the `1.5.0` tags exist, choose a fresh suffix such as `source150`
-instead. Tags apply across checkouts. Keep imported and release tags intact.
+The default is `1.5.0-review1`. If it exists, choose a free tag such as
+`source150` throughout. Preserve the historical `1.5.0` and private imports.
+Tags apply across checkouts.
 
 ```powershell
-$env:DI_STARTER_TAG = '1.5.0'
+$env:DI_STARTER_TAG = '1.5.0-review1'
 python -B starter.py build
 python -B starter.py images
 ```
@@ -143,6 +142,8 @@ The [first v1.5 Lantern run](specs/graph-receipt-v1.5.md) kept the same
 five ranked passages. Expansion increased complete held support from 7/21
 to 21/21 and exact answers from 4/21 to 16/21. All nine negatives abstained.
 This synthetic, internally authored test leaves independent evaluation open.
+The [review regression](specs/graph-review-receipt-v1.5.md) records the
+new image pair, redirect-only paths and source-backed location checks.
 
 The [native Fedora v1.4.2 receipt](specs/native-linux-v1.4.2.md)
 records the cold build, enforcing SELinux and verified transfer into a

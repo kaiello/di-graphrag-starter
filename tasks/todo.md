@@ -34,6 +34,11 @@ team supplies the corpus, mappings, grants and independent answer key.
   questions. Distinguish ranked, literal-alias and hit-seeded support at K=5.
 - [x] Reopen all hops and withhold first, middle and last grants separately.
   Check rollback and the stale pin. Repeat v1.4 pack conformance.
+- [x] Separate direct definitions from traversal, verify both real v1.5
+  stores, inspect evaluation images and check location and context citations.
+  See the [review checks](../specs/graph-review-v1.5.md).
+- [ ] Leave morphology, number-word attributes, analytic phrases, negation
+  and semantic roles for separate approval and a fresh question split.
 - [ ] Have an independent evaluator author and run another blind set. Keep
   the 30 Lantern held cases and the original 15 Mica cases for regression.
 

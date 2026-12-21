@@ -9,7 +9,8 @@ The host evaluates answers. Only synthetic pack files reach the workers.
 ## Fresh project
 
 Choose a free image tag and unallocated project keys. If reusing the tested
-v1.5 pair on the same engine, select its tag and skip the build. Record both
+[review pair](graph-review-receipt-v1.5.md) on the same engine, select
+its tag and skip the build. Preserve the original `1.5.0` pair. Record both
 IDs. Do not point this build at earlier tags or attach previous databases.
 The migration checksum changes with the new forward index. Rebuild from your
 pack in a new project and keep the previous stack for rollback.
@@ -18,7 +19,7 @@ pack in a new project and keep the previous stack for rollback.
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 git rev-parse HEAD
-$env:DI_STARTER_TAG = '1.5.0'
+$env:DI_STARTER_TAG = '1.5.0-review1'
 python -B starter.py build
 python -B starter.py images
 python -B starter.py lantern15 init examples/lantern
@@ -61,7 +62,9 @@ python -B check_hops.py hopcheck15
 python -B starter.py lantern15 stop
 ```
 
-Run on r1 generation 1. The evaluator pins the [inventory](../conformance/lantern/freeze.json)
+Run on r1 generation 1. The evaluator checks the running workers against
+`starter.py images` for the selected tag before sending any questions. The
+JSON `images` field records the inspected IDs, digests and platforms. It pins the [inventory](../conformance/lantern/freeze.json)
 and checks case IDs, normalized question overlap, source-line truth, release,
 every hit, ordered path, seed and answer against the permitted originals.
 The operator sends question batches to separate reader processes. They use
@@ -79,6 +82,28 @@ runs on these questions are regressions.
 in turn for the limited role, checks readback, answer and search, restores
 the original sealed release at generation 5 and rejects the old pin. The
 driver stops its own project. Retain the stopped data until review.
+
+## Review regressions
+
+Use fresh names. The first command runs two isolated projects over two
+editions each and leaves sealed readback receipts. The third checks
+glossary context, Markdown heading support, direct definitions in all
+three modes and source reads under three roles. Both drivers stop the
+projects they initialize.
+
+```powershell
+python -B check_stores_v15.py loom15 orchard15
+python -B compare_stores.py out/di14loom15/receipt.json out/di14orchard15/receipt.json
+python -B check_readback_v15.py trail15
+```
+
+Require `ok` from both comparisons and `passed` from the source checks.
+A direct definition stays in the ranked hits and its answer has an empty
+path and no seed. A traversal needs one or two redirects and a definition.
+A location answer needs an explicit place after the matching subject and
+predicate. One pronoun may refer to an adjacent Markdown heading when
+both original lines can be reopened. An intervening line containing even
+a space prevents that use of the heading.
 
 ## Compatibility
 
