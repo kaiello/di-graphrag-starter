@@ -4,7 +4,7 @@
 
 Prove that a terminal answer can be withheld until each authorized
 citation also matches a particular version of an object. Keep the
-[portable v1.4 contract](starter-v1.4.md), the v1.4.1 runtime images and
+[portable v1.4 contract](starter-v1.4.md), the v1.4.2 runtime images and
 the normal filesystem CLI unchanged. This first rehearsal uses only the
 [frozen Briar pack](../examples/briar/manifest.json) and its independent
 [answer key](../conformance/briar.json). It runs on a trusted operator host.
@@ -16,10 +16,16 @@ the normal filesystem CLI unchanged. This first rehearsal uses only the
    `http://127.0.0.1:PORT` with a nonprivileged port. Bind before
    access. An occupied port or nonlocal URL must fail before a request.
    Use only dummy credentials, no provider chain, proxies or redirects.
-   Terminate the owned child on success or failure.
+   Confirm project availability before Moto access and again at launch.
+   Signal readiness only with the loopback socket held. On Windows verify
+   sole listening ownership, including wildcard collisions. Terminate the
+   owned child on success, failure or startup timeout. Allow immediate restart.
+   Keep the primary failure if cleanup also fails.
 2. **Versioned inventory.** Verify the original files against the
    checked-in manifest. Enable versioning in a fresh synthetic bucket.
+   Set an explicit complete release order, r1 then r2 for this fixture.
    Upload both PDF revisions to one key and the Markdown to a second key.
+   Verify all three pinned configuration hashes before writing any stage file.
    Capture distinct, non-null S3 VersionIds. Bind each release and file
    to its scope, document, revision, bucket, key, version and original
    SHA-256 in a host-only record. After r2 is latest, read the exact
@@ -69,7 +75,7 @@ python -B -m unittest -v
 python -B -m ingest --smoke
 python -B starter.py models
 python -B starter.py images
-python -B moto_replay.py briarmoto1 --endpoint http://127.0.0.1:56147
+python -B moto_replay.py briarmoto142 --endpoint http://127.0.0.1:56147
 ```
 
 Use fresh project keys and reviewed images or a separate source-build
